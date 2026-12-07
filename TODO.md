@@ -42,6 +42,7 @@ decisions to reassess are in DECISIONS.md.
 - [ ] **Access away from home:** decide whether it's needed. If so, follow the Tailscale section in docs/deploy.md. (SPEC §11)
 - [ ] Look over the **Review** list in DECISIONS.md.
 - [ ] **After pulling the local.toml sharing feature:** run `python -m budget.migrate` (0010), then `python -m budget.local_sync push` on the machine that has your real `local.toml`, and `pull` on the other. Review DECISIONS.md #141–145.
+- [ ] **Savings page design** (docs/design/monthly-savings.md): answer Q1–Q5 (Joint as its own group or split; card spending by owner or purchaser; headline order; own page or Dashboard; current month to date). Then it goes into SPEC.md and gets built.
 
 ## Build
 - [x] Phase 1: schema, migrations, seed data
@@ -62,6 +63,7 @@ decisions to reassess are in DECISIONS.md.
 - [ ] Phase 12: PINNED special types: ATM/cash, Venmo/Zelle, checks; split lines to a category or an account; loan accounts
 - [ ] Phase 13: IOU ledger; optional history import
 - [ ] Phase 14 (future): investment accounts
+- [ ] Savings page: bank & cash change, card change and actually saved, per person / Joint / household (proposal in docs/design/monthly-savings.md; not yet a SPEC phase)
 - [ ] Settings page for categories and people (accounts are edited on the Accounts page).
 - [ ] Pi firewall (`ufw`) step in docs/deploy.md (SPEC §9, recommended for v2).
 
