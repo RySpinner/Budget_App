@@ -47,6 +47,12 @@ def arrow(cents: int) -> str:
     return "up" if cents > 0 else ("down" if cents < 0 else "off")
 
 
+def good_if(good: bool) -> str:
+    """Delta color. The delta text has no minus sign, so Streamlit treats it as positive:
+    "normal" shows it green, "inverse" red."""
+    return "normal" if good else "inverse"
+
+
 def short_date(d: date) -> str:
     return f"{d:%b} {d.day}"
 
@@ -119,9 +125,9 @@ k1.metric("Actually saved" if g.saved_cents >= 0 else "Actually overspent", form
           help="Bank & cash change minus the change in what the cards owe"
                + ("" if is_household else ", leaving out money moved to or from other people's accounts") + ".")
 k2.metric("Bank & cash", format_cents(g.held_end_cents), delta=up_down(g.held_change_cents),
-          delta_color="normal", delta_arrow=arrow(g.held_change_cents), help=f"Checking, savings and cash. {format_cents(g.held_start_cents)} at the start.")
+          delta_color=good_if(g.held_change_cents > 0), delta_arrow=arrow(g.held_change_cents), help=f"Checking, savings and cash. {format_cents(g.held_start_cents)} at the start.")
 k3.metric("Owed on cards", format_cents(g.owed_end_cents), delta=up_down(g.owed_change_cents),
-          delta_color="inverse", delta_arrow=arrow(g.owed_change_cents), help=f"{format_cents(g.owed_start_cents)} at the start.")
+          delta_color=good_if(g.owed_change_cents < 0), delta_arrow=arrow(g.owed_change_cents), help=f"{format_cents(g.owed_start_cents)} at the start.")
 rate = g.savings_rate
 k4.metric("Savings rate", f"{round(rate[0] * 100 / rate[1])}%" if rate else "—",
           help="Actually saved as a share of income." + ("" if rate else " No income this month."))
