@@ -174,3 +174,44 @@ def net_worth_chart(df: pd.DataFrame, mode: str) -> alt.Chart:
         tooltip=["Month", alt.Tooltip("Amount:N", title="Net worth")],
     ).properties(height=260)
     return _finish(chart, mode)
+
+
+def waterfall_chart(df: pd.DataFrame, mode: str) -> alt.Chart:
+    """How a month's change in a balance builds up, one step per line, ending in the total change.
+
+    df columns: Step (label, in order), start, end (cents; each bar spans start..end, from $0),
+    Series ("Total", "Money in", "Money out"), Amount (text).
+    Money in takes palette slot 1 and money out slot 2 (the validated pair used by
+    cash flow); totals are neutral ink. Every bar is in the tooltip and the table view.
+    """
+    ink, palette = INK[mode], SERIES[mode]
+    series = ["Total", "Money in", "Money out"]
+    chart = alt.Chart(df).mark_bar(stroke=ink["surface"], strokeWidth=2, cornerRadius=2).encode(
+        x=alt.X("Step:N", sort=list(df["Step"]), title=None,
+                axis=_axis(mode, labelAngle=0, labelColor=ink["secondary"], labelLimit=140)),
+        y=alt.Y("start:Q", title=None, axis=_money_axis(mode)),
+        y2="end:Q",
+        color=alt.Color("Series:N", scale=alt.Scale(domain=series, range=[ink["muted"], palette[0], palette[1]]),
+                        title=None),
+        tooltip=["Step", "Amount"],
+    )
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=ink["axis"]).encode(y="y:Q")
+    return _finish(alt.layer(chart, zero).properties(height=300), mode)
+
+
+def saved_trend_chart(df: pd.DataFrame, mode: str) -> alt.Chart:
+    """Amount saved per month: columns up from $0 when saved, down when overspent.
+
+    df columns: Month (label), month_start, Series ("Saved"/"Overspent"), cents, Amount (text).
+    """
+    ink, palette = INK[mode], SERIES[mode]
+    series = ["Saved", "Overspent"]
+    bars = alt.Chart(df).mark_bar(stroke=ink["surface"], strokeWidth=2, cornerRadius=2).encode(
+        x=alt.X("Month:N", sort=_month_order(df), title=None,
+                axis=_axis(mode, labelAngle=0, labelColor=ink["secondary"])),
+        y=alt.Y("cents:Q", title=None, axis=_money_axis(mode)),
+        color=alt.Color("Series:N", scale=alt.Scale(domain=series, range=[palette[0], palette[1]]), title=None),
+        tooltip=["Month", "Series", "Amount"],
+    )
+    zero = alt.Chart(pd.DataFrame({"y": [0]})).mark_rule(color=ink["axis"]).encode(y="y:Q")
+    return _finish(alt.layer(bars, zero).properties(height=260), mode)

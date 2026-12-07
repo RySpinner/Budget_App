@@ -315,6 +315,15 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 144. **Seeding is unchanged:** it still reads the file on disk and only inserts. Pulling a new `local.toml` doesn't add anything to the database until `python -m budget.seed`.
 145. **Branches:** work now goes `feature branch -> dev -> main`. `dev` was created from `main` on 2026-11-15.
 
+### Phase 11c as built: Savings page (2026-12-07)
+146. **"Actually saved" includes balance adjustments and rows still pending** (Review rows, unlinked transfers, transfers whose two sides post in different months), so bank change − card change always adds up. While any are present the page says **Provisional** and lists them. The breakdown expander shows income − spending + adjustments + pending = saved.
+147. **An account whose opening balance falls inside the month starts from that balance**; one that opens after the month is left out and counted in a note.
+148. **The bank step chart shows the month's change, built up from $0** (income, spending, card bills, moves, adjustments, Review), ending in a "Change" bar. Start and end bars were tried first, but a $30,000 balance dwarfed the steps; start and end are given in the caption instead. Money in is palette slot 1 (blue), money out slot 2 (orange), the same validated pair as cash flow; the total is neutral gray. Every chart has a table view.
+149. **Accounts table columns are changes in each account's own balance** (held for bank & cash, owed for cards), so card spending shows as +. "Other" = balance adjustments and rows still in Review.
+150. **"Whose money" lists Household, then each person who owns at least one account, then Joint.**
+151. **The trend skips leading months with no rows** (before any data), and "saved in <year> so far" adds up the months shown through the chosen month.
+152. **The "Bank check" column uses reconciliation as of the month's last day** (the same status labels as the Accounts page).
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 
@@ -348,4 +357,5 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 - **[2026-11-14] Phase 11 is split:** 11a reconciliation and the Accounts page first, then 11b cash flow, net worth and Dashboard reports.
 - **[2026-11-14] Split lines may point at a category or another account** (planned for phase 12), so one row can be part transfer and part expense: loan payments, Venmo fees, cash back. Loan accounts are designed in phase 12. Phase 10's matcher must not assume a transfer is always a whole row.
 - **[2026-11-06] Card benefit statement credits are refunds** (negative spending), e.g. Amex's "$120 Disney Streaming Credit" -$10 offsets the Hulu charge. This does not settle the separate rewards / cash-back question (still OPEN).
+- **[2026-12-07] Savings page** (design: docs/design/monthly-savings.md): Joint is its own group (not split 50/50); per-person figures follow the card/account **owner**, not the purchaser; the headline leads with "actually saved"; it's a new page, not a Dashboard section; the current month counts up to today.
 - **[2026-11-14] Bank bonuses (e.g. SoFi's welcome bonus) are income.** They are not excluded like card rewards. The parser leaves them for Review, where they get an income category (e.g. Income › General) or a rule. This does not settle the card rewards / cash-back question (still OPEN).

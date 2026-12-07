@@ -1,8 +1,8 @@
 # Design proposal: "Savings" page (where the money went this month)
 
-Status: **proposal, not built.** Written 2026-12-07 for the owner to review.
-Nothing here changes SPEC.md yet; once the questions at the end are answered it
-becomes a SPEC section and a build phase.
+Status: **agreed and built** 2026-12-07 (phase 11c). The owner accepted every
+proposed answer in section 7. SPEC.md sections 7, 8 and 10 now point here; calls
+made while building are DECISIONS.md #146–152.
 
 ## 1. What it answers
 
