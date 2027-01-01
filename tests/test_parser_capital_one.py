@@ -63,13 +63,13 @@ def test_raw_row_keeps_original_text(rows):
 
 
 def test_unquoted_comma_in_description():
-    text = HEADER + "\n11/01/2026,11/02/2026,0000,FAKE SHOP, LLC,Merchandise,5.00,\n"
+    text = HEADER + "\n2026-11-01,2026-11-02,0000,FAKE SHOP, LLC,Merchandise,5.00,\n"
     r = capital_one.parse(text)[0]
     assert (r.raw_description, r.amount_cents) == ("FAKE SHOP, LLC", 500)
 
 
 def test_debit_and_credit_both_filled_is_refused():
-    text = HEADER + "\n11/01/2026,11/02/2026,0000,FAKE,Merchandise,1,234.56\n"
+    text = HEADER + "\n2026-11-01,2026-11-02,0000,FAKE,Merchandise,1,234.56\n"
     with pytest.raises(ValueError, match="Line 2"):
         capital_one.parse(text)
 
@@ -84,4 +84,4 @@ def test_other_formats_rejected_both_ways():
 
 def test_bad_date_reports_line_number():
     with pytest.raises(ValueError, match="Line 2"):
-        capital_one.parse(HEADER + "\n13/45/2026,11/02/2026,0000,X,Y,1.00,\n")
+        capital_one.parse(HEADER + "\n2026-13-45,2026-11-02,0000,X,Y,1.00,\n")
