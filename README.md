@@ -68,6 +68,22 @@ python -m budget.seed               # add missing categories, people, accounts (
 - **Seeding** only inserts rows that are missing (matched by name). It never renames or deletes, so edits made later in the app are safe. If `local.toml` disagrees with an existing account, it prints a warning; change that account in the database instead, e.g. `UPDATE accounts SET parser_key = 'citi' WHERE id = 2;`.
 - **Adding a category:** add it to `seed/categories.toml` and run `python -m budget.seed`. To retire one, set `active = false` in the database rather than deleting it; if you rename one, rename it in the TOML file too.
 
+### Sharing local.toml between machines
+
+If you develop on two computers against the same database, keep one copy of `seed/local.toml` in the database instead of copying the file around:
+
+```bash
+python -m budget.migrate               # once, creates the table (migration 0010)
+python -m budget.local_sync push       # on the machine that has the file: save it to the database
+python -m budget.local_sync pull       # on the other machine: download it to seed/local.toml
+python -m budget.local_sync status     # is my file the same as the database copy?
+```
+
+- `pull` never replaces a local file that is different. Use `pull --force` to replace it; the old one is kept as `local.toml.bak` (gitignored).
+- `push` replaces the database copy (it must be valid TOML), so `pull` first if the other machine may have changed it.
+- The same commands work on Windows PowerShell with the virtual environment active.
+- Only `local.toml` is stored. `config/secrets.toml` is never put in the database: it holds the password needed to reach it, so copy that one by hand. The database copy holds names and last 4 digits, like the people and accounts tables, and is covered by the nightly backup.
+
 ## Running the app
 
 ```bash
@@ -89,6 +105,7 @@ Then open http://localhost:8501. Pages:
 
 - **Review** lists uncategorized transactions. Pick a category for any row, or *Transfer between our accounts* (optionally naming the **Other account**); tick *Save as rule* to also create a rule (pre-filled pattern, editable) that handles matching rows from now on. A transfer rule saved here only applies to that row's account.
 - **Transactions** shows spending by default; the **Kind** filter switches to income, transfers, rows whose kind isn't known yet, or everything. Further filters: month, category, subcategory, account and purchaser. Choosing one top-level category gives the old per-sheet layout: date, amount, running monthly total, merchant, account, budget-to-date, note, purchaser. Edit category (or choose *Transfer between our accounts*), note and purchaser in the table and press Save. Below the table you can split a spending or income row across categories (lines must add up exactly), delete a manual entry, and add a manual entry (the Cash account by default).
+- **Savings** shows, for a month and for the household, one person or Joint: how much the bank & cash accounts went up or down, how much the cards' balances changed, and how much was *actually saved* (bank change − card change, leaving out money moved between people). A step chart explains the bank change (income, spending, card bills, moves), a table shows each account, and a 12-month chart shows the trend. By posting date, like the balances.
 - **Rules** lists every rule with how many transactions it currently covers. A rule **sets** a category, or marks rows as a transfer between your accounts (with an optional **other account**, used later to pair the two sides). Edit, deactivate or delete rules, or add new ones, then re-run them. Rules are tried by priority (lower first) and the first match wins. Rules never change a category or kind you chose by hand.
 
 Rules also run automatically on new rows during import; the preview shows which category each row will get. To re-run all rules from the command line: `python -m budget.rules`.
@@ -102,7 +119,7 @@ python -m budget.import_csv --batches                  # past imports
 python -m budget.import_csv --undo 7                   # undo batch 7
 ```
 
-Each account's `parser_key` picks its parser: `citi`, `chase`, `bcu` (BCU credit union: the Visa card and checking use the same format) `amex` or `sofi` (SoFi checking) so far. For bank accounts, the running balance in the file is saved as the account's end-of-day balance, and rows the parser can't classify (spending, income or transfer?) wait in Review. When the Import page can tell from a file's format which single account it belongs to, it picks the account automatically. Card payments are kept as **transfers** (money moving between your own accounts), never counted as spending. Re-importing overlapping exports is safe: duplicates are skipped. Original files are archived to `archive/` (or `[paths] archive_dir` in `secrets.toml`).
+Each account's `parser_key` picks its parser: `citi`, `chase`, `bcu` (BCU credit union: the Visa card and checking use the same format) `amex`, `capital-one`, `apple-card` or `sofi` (SoFi checking) so far. For bank accounts, the running balance in the file is saved as the account's end-of-day balance, and rows the parser can't classify (spending, income or transfer?) wait in Review. When the Import page can tell from a file's format which single account it belongs to, it picks the account automatically. Card payments are kept as **transfers** (money moving between your own accounts), never counted as spending. Re-importing overlapping exports is safe: duplicates are skipped. Original files are archived to `archive/` (or `[paths] archive_dir` in `secrets.toml`).
 
 ## Tests
 
@@ -134,7 +151,7 @@ Use a Postgres user that is allowed to create databases. With the default `postg
 ```
 app/           Streamlit app (streamlit_app.py, views/ = one file per page, charts.py, ui.py, auth_gate.py)
 budget/        Python package: config, db, migrate, seed, money, merchant, importer, import_csv, rules, categories, transactions, budgets, reports
-budget/parsers one module per institution (add one with the /new-parser Claude Code skill) (citi.py, chase.py, bcu.py, amex.py, sofi.py), sharing base.ParsedRow
+budget/parsers one module per institution (add one with the /new-parser Claude Code skill) (citi.py, chase.py, bcu.py, amex.py, capital_one.py, apple_card.py, sofi.py), sharing base.ParsedRow
 migrations/    versioned schema changes
 seed/          categories.toml (tracked), local.toml (untracked: people and accounts)
 config/        secrets.toml (untracked)

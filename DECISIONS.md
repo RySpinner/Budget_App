@@ -308,6 +308,36 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
       - a row the app created for the transfer moves to the new date with it.
     - Editing in a reconciled period gives the same after-the-fact warning as adding an entry.
 
+### Sharing local.toml between machines (2026-11-15)
+141. **`local.toml` is kept in the database** (table `shared_files`, migration 0010) so two dev machines on one database can share it. `python -m budget.local_sync push | pull | status`. It's a general name/content table so another small untracked file could use it later, but only `local.toml` is wired up.
+142. **`secrets.toml` is deliberately not stored there.** It holds the credentials needed to reach the database, and the login hash and cookie secret. The database copy of `local.toml` does hold names and last 4 digits, same as the people and accounts tables.
+143. **`pull` refuses to replace a different local file** unless `--force`, which keeps `local.toml.bak` (gitignored). **`push` always replaces** the database copy (after checking it parses as TOML) and does not detect that another machine changed it first; `status` and `pull` first are the safeguard. Last-writer-wins was chosen to keep it simple for two users; say if you want a conflict check.
+144. **Seeding is unchanged:** it still reads the file on disk and only inserts. Pulling a new `local.toml` doesn't add anything to the database until `python -m budget.seed`.
+145. **Branches:** work now goes `feature branch -> dev -> main`. `dev` was created from `main` on 2026-11-15.
+
+### Capital One parser (2026-11-16)
+146. **Parser key `capital-one`** (with a hyphen, at the owner's request).
+147. **Debit/Credit columns:** a Debit is a purchase (positive), a Credit is negative. A row with both filled, or neither, is refused, since an unquoted thousands comma ("1,234.56") would split an amount into two and could otherwise be misread.
+148. **Payments are found by description,** not Category (Capital One's "Payment/Credit" covers payments, cash back and refunds): `AUTOPAY`, `PYMT` or `PAYMENT ... THANK YOU` -> transfer (card payment). Only `AUTOPAY PYMT` has been seen; the rest are guesses.
+149. **Cash back / REWARD(S)** goes through `rewards_row` (stored, waits in Review; $0 = points only, excluded). The "CREDIT-CASH BACK REWARD" row has been seen. Income vs negative expense stays OPEN.
+150. **Everything else is an expense** (a Credit is a refund; interest and fees are expenses, #decided 2026-11-01). Pending rows are assumed not to be in the export (unconfirmed).
+151. **A trailing comma on a row is ignored** (the sample had one), but an unquoted comma in a description is re-joined: with 8 fields, the last empty one is dropped only if the Debit position holds an amount, not a category name.
+
+### Apple Card parser (2026-11-16)
+152. **Parser key `apple-card`.** Apple's Type column decides the kind: Payment -> transfer (card payment); Purchase, Credit, Debit and Installment -> expense (a Credit such as a return is negative = a refund); any other Type -> unknown (an expense on a card). Only Payment, Purchase, Debit and Credit have been seen.
+153. **Daily Cash Adjustment is treated as a rewards row** (kind unknown, reason "rewards credit", waits in Review), not as spending and not as a transfer. It is the clawback of Daily Cash earned on a returned purchase: the cash was paid into another account (not on the card), then charged back here. Review it with the same treatment as the cash-back deposit on the other account (income vs negative expense is still OPEN), so the pair nets to zero; the return itself (-$89.48 in the sample) stays a plain refund. Alternative if the owner prefers: plain expense, which would overstate spending by the clawback.
+154. **A row with a different number of columns than the header is refused** (e.g. an unquoted "1,234.56"), not guessed at. Whether Apple quotes thousands has not been seen.
+155. **Merchant, Category and Purchased By are kept in raw_row only.** Apple's cleaned Merchant isn't used (the importer's own cleaning of the Description applies); Purchased By could later suggest the person.
+
+### Phase 11c as built: Savings page (2026-12-07)
+156. **"Actually saved" includes balance adjustments and rows still pending** (Review rows, unlinked transfers, transfers whose two sides post in different months), so bank change − card change always adds up. While any are present the page says **Provisional** and lists them. The breakdown expander shows income − spending + adjustments + pending = saved.
+157. **An account whose opening balance falls inside the month starts from that balance**; one that opens after the month is left out and counted in a note.
+158. **The bank step chart shows the month's change, built up from $0** (income, spending, card bills, moves, adjustments, Review), ending in a "Change" bar. Start and end bars were tried first, but a $30,000 balance dwarfed the steps; start and end are given in the caption instead. Money in is palette slot 1 (blue), money out slot 2 (orange), the same validated pair as cash flow; the total is neutral gray. Every chart has a table view.
+159. **Accounts table columns are changes in each account's own balance** (held for bank & cash, owed for cards), so card spending shows as +. "Other" = balance adjustments and rows still in Review.
+160. **"Whose money" lists Household, then each person who owns at least one account, then Joint.**
+161. **The trend skips leading months with no rows** (before any data), and "saved in <year> so far" adds up the months shown through the chosen month.
+162. **The "Bank check" column uses reconciliation as of the month's last day** (the same status labels as the Accounts page).
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 
@@ -341,4 +371,5 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 - **[2026-11-14] Phase 11 is split:** 11a reconciliation and the Accounts page first, then 11b cash flow, net worth and Dashboard reports.
 - **[2026-11-14] Split lines may point at a category or another account** (planned for phase 12), so one row can be part transfer and part expense: loan payments, Venmo fees, cash back. Loan accounts are designed in phase 12. Phase 10's matcher must not assume a transfer is always a whole row.
 - **[2026-11-06] Card benefit statement credits are refunds** (negative spending), e.g. Amex's "$120 Disney Streaming Credit" -$10 offsets the Hulu charge. This does not settle the separate rewards / cash-back question (still OPEN).
+- **[2026-12-07] Savings page** (design: docs/design/monthly-savings.md): Joint is its own group (not split 50/50); per-person figures follow the card/account **owner**, not the purchaser; the headline leads with "actually saved"; it's a new page, not a Dashboard section; the current month counts up to today.
 - **[2026-11-14] Bank bonuses (e.g. SoFi's welcome bonus) are income.** They are not excluded like card rewards. The parser leaves them for Review, where they get an income category (e.g. Income › General) or a rule. This does not settle the card rewards / cash-back question (still OPEN).

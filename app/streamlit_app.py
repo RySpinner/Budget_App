@@ -25,6 +25,7 @@ pages = [
     st.Page("views/transactions_page.py", title="Transactions", icon=":material/receipt_long:", url_path="transactions"),
     st.Page("views/budgets_page.py", title="Budgets", icon=":material/savings:", url_path="budgets"),
     st.Page("views/accounts_page.py", title="Accounts", icon=":material/account_balance:", url_path="accounts"),
+    st.Page("views/savings_page.py", title="Savings", icon=":material/trending_up:", url_path="savings"),
     st.Page("views/rules_page.py", title="Rules", icon=":material/rule:", url_path="rules"),
     # A Settings page (categories, people) has no phase yet; see TODO.md.
 ]

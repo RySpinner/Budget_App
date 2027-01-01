@@ -1,6 +1,7 @@
 """Smoke tests for the Review page's tabs (phase 10): counts, linking from the
 Unmatched transfers tab, and unlinking a recent link."""
 
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -32,6 +33,12 @@ def db(committed_database_url, tmp_path_factory):
             "kind, kind_source, purchaser_id, needs_care) "
             "VALUES ('manual', %s, '2026-10-20', 4000, 'CHECK 1001', 'CHECK 1001', 'expense', 'manual', %s, "
             "'paper check')", (cash, person),
+        )
+        # The page only lists links from the last 60 days, so move the rows'
+        # fixed dates up to today to keep the test from going stale.
+        conn.execute(
+            "UPDATE transactions SET txn_date = txn_date + (%(today)s - DATE '2026-10-26'), "
+            "posted_date = posted_date + (%(today)s - DATE '2026-10-26')", {"today": date.today()},
         )
     return committed_database_url
 

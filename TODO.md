@@ -28,10 +28,13 @@ decisions to reassess are in DECISIONS.md.
 - [ ] **Review DECISIONS.md #108–120** (phase 10 as built).
 - [ ] **Review DECISIONS.md #101–107** (double-entry review: generated legs, equity entries, posted-date balances, reconciled-through, books-balance check).
 - [ ] **Decide:** rewards / cash-back credits as income or as negative expense (they'll be stored and wait in Review meanwhile); the transfer matching window (default 5 days); how much cash tracking is wanted; the income categories.
-- [ ] **Other card issuers.** For each one, send the header row and a few sample rows (fake data is fine). One parser per issuer. Done so far: Citi, Chase, BCU card, Amex. Bank accounts so far: BCU checking, SoFi checking.
+- [ ] **Other card issuers.** For each one, send the header row and a few sample rows (fake data is fine). One parser per issuer. Done so far: Citi, Chase, BCU card, Amex, Capital One, Apple Card. Bank accounts so far: BCU checking, SoFi checking.
 - [ ] **Chase:** Payment confirmed. When they turn up, send a real **Return**, **Fee** and **Adjustment** row (fake amounts are fine) to confirm DECISIONS.md #48.
 - [ ] **BCU card:** payment and purchase confirmed. When they turn up, send a real **refund**, **rewards redemption**, **interest/fee** row, and say whether **pending** charges appear in the export (DECISIONS.md #69–75). If your credit union checking/savings export has the same columns, say so: phase 9 can reuse this parser.
 - [ ] **Amex:** payment, purchase and a streaming statement credit confirmed. Benefit credits are refunds (decided). When they turn up, send a real **return**, **Membership Rewards** and **interest/fee** row.
+- [ ] **Shared date parsing:** replace each parser's own date format with one function that every parser calls, which matches any date format it knows (today: `YYYY-MM-DD`, `MM/DD/YYYY`, and BCU's `MM/DD/YY`; SoFi has its own `_parse_date`). It must refuse a date it can't read rather than guess.
+- [ ] **Capital One:** autopay payment, purchase and cash back confirmed from a 3-row sample. When they turn up, send a real **refund**, **interest/fee** row and a **large amount (1,000+)** to see if it is quoted, and say whether **pending** charges appear (DECISIONS.md #146–151).
+- [ ] **Apple Card:** purchase, payment, return and Daily Cash Adjustment seen. Send a real **1,000+ amount** (quoted?), **interest/fee**, **Installment** and any other **Type**; say whether pending charges appear. **Decide** how the Daily Cash Adjustment and its cash-back deposit in the savings account should be treated (DECISIONS.md #152-155; same OPEN rewards question).
 - [ ] *Idea:* use Chase's own Category column to pre-fill suggestions on the Review page (DECISIONS.md #50).
 - [ ] **Category taxonomy:** confirm with your partner (SPEC §4, OPEN).
 - [ ] **Budget amounts**, especially Dining & Going Out (SPEC §4, OPEN). Enter them on the Budgets page.
@@ -41,6 +44,9 @@ decisions to reassess are in DECISIONS.md.
 - [ ] **Set up the Pi** following docs/deploy.md: service, password, backups to your Mac/Linux/NAS, and run `restore-test.sh` once.
 - [ ] **Access away from home:** decide whether it's needed. If so, follow the Tailscale section in docs/deploy.md. (SPEC §11)
 - [ ] Look over the **Review** list in DECISIONS.md.
+- [ ] **After pulling the local.toml sharing feature:** run `python -m budget.migrate` (0010), then `python -m budget.local_sync push` on the machine that has your real `local.toml`, and `pull` on the other. Review DECISIONS.md #141–145.
+- [ ] **Review DECISIONS.md #156–162** (Savings page as built). No migration needed; just pull and open **Savings** in the menu.
+- [ ] **Review page:** the list headed "Transfers linked in the last 60 days" filters by transaction date, not by when the link was made, so a wrong link between old rows has no Unlink button.
 
 ## Build
 - [x] Phase 1: schema, migrations, seed data
@@ -58,6 +64,7 @@ decisions to reassess are in DECISIONS.md.
 - [x] Phase 10: transfer matching and Review tabs (unmatched transfers, needs care); generated legs for accounts without a CSV (migration 0008)
 - [x] Phase 11a: reconciliation and Accounts page (posted-date balances, balance adjustments, reconciled-through dates; migration 0009)
 - [x] Phase 11b: cash flow, net worth, books-balance check; Dashboard additions
+- [x] Phase 11c: Savings page (bank & cash change, card change, actually saved, per person / Joint / household)
 - [ ] Phase 12: PINNED special types: ATM/cash, Venmo/Zelle, checks; split lines to a category or an account; loan accounts
 - [ ] Phase 13: IOU ledger; optional history import
 - [ ] Phase 14 (future): investment accounts
