@@ -2,7 +2,7 @@
 
 Status:
 - **v1 (phases 1–7)** is built: credit-card spending tracker, deployed on a Pi.
-- **v2 (phases 8–12)** extends it to checking and savings accounts with light double-entry bookkeeping. Agreed 2026-11-06; phases 8–11 built.
+- **v2 (phases 8–12)** extends it to checking and savings accounts with light double-entry bookkeeping. Agreed 2026-11-06; phases 8–11 built, plus 11c (Savings page).
 
 Items marked **OPEN** still need a decision. Items marked **PINNED** are in scope, but their detailed design is deferred because they need extra review or care.
 
@@ -234,6 +234,7 @@ Implement as Postgres views where practical:
   - A difference that can't be explained can be closed with a **balance adjustment** entry (section 2, principle 8).
   - Each account has a **reconciled-through** date. Edits or import undos that touch rows on or before it warn first.
 - *(v2)* **Books-balance check:** per month, change in net worth vs. income − expenses + adjustments, with the Review "unassigned" total alongside.
+- **Savings by owner** *(agreed 2026-12-07; design in docs/design/monthly-savings.md)*: per month and per account owner (each person, Joint, or the household): bank & cash change, change in what the cards owe, and **actually saved** = bank & cash change − card change − money moved in from other people's accounts. For the household that is the change in net worth. Groups follow the account's owner, not the purchaser. By posting date, like balances; the current month runs to today.
 
 **OPEN:** annual subscriptions: count in the month charged (simpler, default) or spread across 12 months?
 **OPEN:** handling lumpy expenses like car maintenance: separate budget line, or excluded from the monthly pace view?
@@ -252,6 +253,7 @@ Implement as Postgres views where practical:
    - drill-down from top-level to subcategory;
    - *(v2)* cash flow, account balances and net worth, and reconciliation warnings.
 5. **Accounts** *(v2)*: list accounts with computed balance, last bank-reported balance and the reconciliation difference. Add or edit accounts (type, owner, opening balance) and enter balance snapshots by hand.
+   - **Savings** *(own page, 2026-12-07)*: the "savings by owner" report (section 7), with a switch for Household / each person / Joint, a step chart of why the bank & cash balance changed, an accounts table, and a 12-month trend.
 6. **Settings:** budgets, people, categories, rules.
 
 Access control: a simple shared password on the app, since anyone on the home network could otherwise reach it.
@@ -290,6 +292,7 @@ Next (v2), one phase at a time with review after each:
 11. Split in two *(decided 2026-11-14)*; reconciliation comes first because it's what makes the reports trustworthy:
     - **11a. Reconciliation and Accounts page:** posted-date balances, reconciliation against snapshots, balance adjustments, reconciled-through dates; Accounts page.
     - **11b. Reports:** cash flow, net worth, the books-balance check; Dashboard additions.
+    - **11c. Savings page** *(added 2026-12-07)*: savings by owner (section 7). No migration.
 12. **PINNED special types** (section 5a): ATM/cash, Venmo/Zelle, checks. Each designed and reviewed before building. Includes split lines that point at a category or an account (section 4, splits) and the design of loan accounts.
 
 Later:

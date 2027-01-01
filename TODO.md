@@ -44,6 +44,8 @@ decisions to reassess are in DECISIONS.md.
 - [ ] **Access away from home:** decide whether it's needed. If so, follow the Tailscale section in docs/deploy.md. (SPEC §11)
 - [ ] Look over the **Review** list in DECISIONS.md.
 - [ ] **After pulling the local.toml sharing feature:** run `python -m budget.migrate` (0010), then `python -m budget.local_sync push` on the machine that has your real `local.toml`, and `pull` on the other. Review DECISIONS.md #141–145.
+- [ ] **Review DECISIONS.md #156–162** (Savings page as built). No migration needed; just pull and open **Savings** in the menu.
+- [ ] **Failing test:** `tests/test_review_tabs_page.py::test_create_cash_side_then_unlink` uses fixed October 2026 dates, so the link now falls outside the Review page's 60-day list and there is no Unlink button. Also: that list says "linked in the last 60 days" but filters by transaction date, not by when it was linked.
 
 ## Build
 - [x] Phase 1: schema, migrations, seed data
@@ -61,6 +63,7 @@ decisions to reassess are in DECISIONS.md.
 - [x] Phase 10: transfer matching and Review tabs (unmatched transfers, needs care); generated legs for accounts without a CSV (migration 0008)
 - [x] Phase 11a: reconciliation and Accounts page (posted-date balances, balance adjustments, reconciled-through dates; migration 0009)
 - [x] Phase 11b: cash flow, net worth, books-balance check; Dashboard additions
+- [x] Phase 11c: Savings page (bank & cash change, card change, actually saved, per person / Joint / household)
 - [ ] Phase 12: PINNED special types: ATM/cash, Venmo/Zelle, checks; split lines to a category or an account; loan accounts
 - [ ] Phase 13: IOU ledger; optional history import
 - [ ] Phase 14 (future): investment accounts
