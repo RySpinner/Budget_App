@@ -2,9 +2,9 @@
 
 Format (seen in a sample export, as downloaded; CRLF line endings):
     Transaction Date,Posted Date,Card No.,Description,Category,Debit,Credit
-    11/13/2026,11/14/2026,1234,FAKE STORE,Merchandise,50.00,
+    2026-11-13,2026-11-14,1234,FAKE STORE,Merchandise,50.00,
 
-- Two dates, MM/DD/YYYY: Transaction Date (txn_date) and Posted Date (posted_date).
+- Two dates, YYYY-MM-DD: Transaction Date (txn_date) and Posted Date (posted_date).
 - Capital One splits the amount over two columns, and only one is filled:
     Debit  = a purchase, fee or interest  -> positive in our sign
     Credit = a payment, refund or reward  -> negative in our sign
@@ -83,8 +83,8 @@ def _parse_row(fields: list[str]) -> ParsedRow:
         fields = fields[:3] + [",".join(fields[3:4 + extra])] + fields[4 + extra:]
     col = dict(zip(EXPECTED_COLUMNS, fields))
 
-    txn_date = datetime.strptime(col["Transaction Date"].strip(), "%m/%d/%Y").date()
-    posted_date = datetime.strptime(col["Posted Date"].strip(), "%m/%d/%Y").date()
+    txn_date = datetime.strptime(col["Transaction Date"].strip(), "%Y-%m-%d").date()
+    posted_date = datetime.strptime(col["Posted Date"].strip(), "%Y-%m-%d").date()
     description = " ".join(col["Description"].split())
     if not description:
         raise ValueError("Row has no description")
