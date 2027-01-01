@@ -45,7 +45,7 @@ decisions to reassess are in DECISIONS.md.
 - [ ] Look over the **Review** list in DECISIONS.md.
 - [ ] **After pulling the local.toml sharing feature:** run `python -m budget.migrate` (0010), then `python -m budget.local_sync push` on the machine that has your real `local.toml`, and `pull` on the other. Review DECISIONS.md #141–145.
 - [ ] **Review DECISIONS.md #156–162** (Savings page as built). No migration needed; just pull and open **Savings** in the menu.
-- [ ] **Failing test:** `tests/test_review_tabs_page.py::test_create_cash_side_then_unlink` uses fixed October 2026 dates, so the link now falls outside the Review page's 60-day list and there is no Unlink button. Also: that list says "linked in the last 60 days" but filters by transaction date, not by when it was linked.
+- [ ] **Review page:** the list headed "Transfers linked in the last 60 days" filters by transaction date, not by when the link was made, so a wrong link between old rows has no Unlink button.
 
 ## Build
 - [x] Phase 1: schema, migrations, seed data
