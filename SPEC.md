@@ -247,7 +247,7 @@ Implement as Postgres views where practical:
    - **Uncategorized:** choose a category or mark as a transfer; optional note (saved with or without a category); "save as rule" checkbox.
    - *(v2)* **Unmatched transfers:** link to the other leg, or reclassify.
    - *(v2)* **Needs care:** the PINNED types from section 5a.
-3. **Transactions:** full table with filters (month, category, account, kind, purchaser), inline editing of category, kind, purchaser and note, a split editor, and a manual-entry form (choose the account; Cash by default). Filtering by one top-level category reproduces the old per-sheet layout, with columns: date, amount, running monthly total, merchant, account, budget-to-date, note, purchaser.
+3. **Transactions:** full table with filters (month, category, account, kind, purchaser) and a text search (merchant, bank description, note), inline editing of category, kind, purchaser and note, a split editor, and a manual-entry form (choose the account; Cash by default). Filtering by one top-level category reproduces the old per-sheet layout, with columns: date, amount, running monthly total, merchant, account, budget-to-date, note, purchaser.
 4. **Dashboard:**
    - per-category spending vs. budget pace for the current month;
    - month-over-month trend;

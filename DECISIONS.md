@@ -64,6 +64,8 @@ changes a requirement). Newest items go at the end of each section.
 27. **A split needs at least two lines.** Split transactions are left out of the Review queue, because their categories live on the split lines.
 28. **Manual entries** use the typed description as both `raw_description` and `merchant`.
 
+177. **Text search (2027-01-02)** narrows the rows after the filters, by merchant, bank description or note, ignoring case. Unlike the filters (#25), it doesn't change running totals or budget to date: they still count the rows it hides. The matches get their own total and count. On a split transaction, a search can match one split line and hide the others.
+
 ### Budgets and Dashboard (Phase 6)
 31. **Annual subscriptions and lumpy expenses (both OPEN in SPEC §7)** currently get no special handling. Every charge counts in the month it happened, which is SPEC's "simpler, default" for subscriptions. Nothing is left out of the pace view. Revisit once these are decided (TODO.md).
 32. **Budget status** per category:
