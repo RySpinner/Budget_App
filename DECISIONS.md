@@ -349,6 +349,10 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 168. **The editable column is Note, not the bank description,** which is raw data and stays read-only. Uncategorized now has it, as Needs care already did.
 169. **A note is saved even if the row gets no category;** the row stays in the queue with its note. This now applies to Needs care too, where such a note used to be lost on Save. Unmatched transfers isn't a table and has no note field.
 
+### Review page: tables reloading and dropdowns jumping (2027-01-02)
+170. **The "Saved" message has a permanent slot** (`banner`). Before, its disappearance on the next edit shifted the page and the browser rebuilt the table.
+171. **Review tables are shown at full height, with Save above them.** Streamlit (1.50 to 1.69 checked) scrolls an open dropdown back to the top when the mouse leaves the table, so the menu should stay within it. It can still happen in the last 8 or so rows; typing part of the category name avoids it. Picking categories outside the table would remove it completely, but is slower for many rows.
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 

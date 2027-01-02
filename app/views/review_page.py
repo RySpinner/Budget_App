@@ -47,6 +47,16 @@ def short_date(d: date) -> str:
     return f"{d:%b} {d.day}, {d:%Y}"
 
 
+def full_height(rows: int) -> int:
+    """Height in pixels that shows every row of a table (Streamlit's rows are 35 px).
+
+    A dropdown menu jumps back to its top when the mouse leaves the table while
+    the menu is open (a Streamlit bug), so the table should reach below the menu.
+    Very long tables scroll inside 10,000 px, as browsers limit how tall they can be.
+    """
+    return min(35 * (rows + 1) + 3, 10_000)
+
+
 def note_text(value) -> str:
     """A Note cell as text; the editor returns None or NaN for an emptied cell."""
     return "" if pd.isna(value) else str(value).strip()
@@ -74,8 +84,12 @@ state.setdefault("review_flash", None)
 
 st.title("Review")
 
+# The message gets a permanent slot: if it took its own place on the page, its
+# disappearance would shift everything below and make the browser rebuild the
+# tables, closing any open dropdown.
+banner = st.container()
 if state.review_flash:
-    st.success(md(state.review_flash))
+    banner.success(md(state.review_flash))
     state.review_flash = None
 
 
@@ -164,8 +178,10 @@ with tab_uncat:
                 for r in uncategorized
             ]
         )
+        save_area = st.container()   # above the table, which can be long
         edited = st.data_editor(
             table,
+            height=full_height(len(table)),
             key=f"review_editor_{state.review_round}",
             hide_index=True,
             width="stretch",
@@ -186,8 +202,8 @@ with tab_uncat:
         chosen = edited[edited["Category"].notna()]
         note_changed = changed_notes(table, edited)
         to_save = edited[edited["Category"].notna() | note_changed]
-        if st.button(f"Save {plural(len(to_save), 'row')}", type="primary", disabled=to_save.empty,
-                     key="save_uncategorized"):
+        if save_area.button(f"Save {plural(len(to_save), 'row')}", type="primary", disabled=to_save.empty,
+                            key="save_uncategorized"):
             problems = [
                 f"{row['Merchant']}: 'Save as rule' is ticked but the pattern is empty"
                 for _, row in chosen.iterrows()
@@ -203,7 +219,7 @@ with tab_uncat:
             ]
             if problems:
                 for p in problems:
-                    st.error(md(p))
+                    save_area.error(md(p))
                 st.stop()
 
             rules_made, also_categorized = 0, 0
@@ -341,8 +357,10 @@ with tab_care:
                 for r in care
             ]
         )
+        care_save_area = st.container()
         care_edited = st.data_editor(
             care_table,
+            height=full_height(len(care_table)),
             key=f"care_editor_{state.review_round}",
             hide_index=True,
             width="stretch",
@@ -356,8 +374,8 @@ with tab_care:
         care_chosen = care_edited[care_edited["Category"].notna()]
         care_note_changed = changed_notes(care_table, care_edited)
         care_to_save = care_edited[care_edited["Category"].notna() | care_note_changed]
-        if st.button(f"Save {plural(len(care_to_save), 'row')}", type="primary", disabled=care_to_save.empty,
-                     key="save_care"):
+        if care_save_area.button(f"Save {plural(len(care_to_save), 'row')}", type="primary",
+                                 disabled=care_to_save.empty, key="save_care"):
             with connect() as conn:
                 for _, row in care_chosen.iterrows():
                     txn_id = int(row["id"])

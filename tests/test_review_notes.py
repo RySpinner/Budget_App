@@ -91,3 +91,17 @@ def test_existing_note_kept_or_cleared(db, rows, monkeypatch):
 def test_needs_care_note_without_category(db, rows, monkeypatch):
     save(db, monkeypatch, "save_care", {rows["CHECK 1"]: {"Note": "plumber"}})
     assert stored(db, rows["CHECK 1"])[:2] == ("plumber", False)
+
+
+def test_saved_message_does_not_shift_the_page(db, rows, monkeypatch):
+    """If it did, the browser would rebuild the tables on the next edit."""
+    def position_of_tabs(app):
+        return next(i for i, item in app.main.children.items()
+                    if app.tabs[0] in getattr(item, "children", {}).values())
+
+    app = save(db, monkeypatch, "save_uncategorized", {rows["SHOP A"]: {"Note": "x"}})
+    assert app.success
+    with_message = position_of_tabs(app)
+    app.run()
+    assert not app.success
+    assert position_of_tabs(app) == with_message

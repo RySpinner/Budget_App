@@ -47,6 +47,7 @@ decisions to reassess are in DECISIONS.md.
 - [ ] **After pulling the local.toml sharing feature:** run `python -m budget.migrate` (0010), then `python -m budget.local_sync push` on the machine that has your real `local.toml`, and `pull` on the other. Review DECISIONS.md #141–145.
 - [ ] **Review DECISIONS.md #156–162** (Savings page as built). No migration needed; just pull and open **Savings** in the menu.
 - [ ] **After pulling the SoFi duplicate fix:** no migration needed. To remove SoFi duplicates already imported, undo the later import on the Import page and import that file again (DECISIONS.md #167; edits made to that import's rows are lost). Review DECISIONS.md #163–167.
+- [ ] **Transactions and Rules pages** use the same message and dropdown code as Review did, so they probably reload and jump too. Once the Review fix has proved itself, apply it there (DECISIONS.md #170–171).
 - [ ] **Review page:** the list headed "Transfers linked in the last 60 days" filters by transaction date, not by when the link was made, so a wrong link between old rows has no Unlink button.
 
 ## Build
