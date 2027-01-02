@@ -1,5 +1,12 @@
-"""Converting between bank text and integer cents. No floats anywhere."""
+"""Converting between bank text, integer cents and what the screen shows.
 
+Whole cents are the smallest unit of money, and every calculation uses them.
+A float only ever appears at the edge of the screen: `display_dollars` makes
+one for a table to show, and `cents_from_typed` turns one typed into a table
+back into cents. Never add, compare or store the floats themselves.
+"""
+
+import math
 from decimal import Decimal, InvalidOperation
 
 
@@ -22,6 +29,24 @@ def parse_cents(text: str) -> int:
     if cents != cents.to_integral_value():
         raise ValueError(f"Amount has fractions of a cent: {text!r}")
     return -int(cents) if negative else int(cents)
+
+
+def display_dollars(cents: int | None) -> float | None:
+    """12345 -> 123.45, for a table to show and sort. Display only: do no arithmetic on the result."""
+    return None if cents is None else cents / 100
+
+
+def cents_from_typed(dollars: float | None) -> int | None:
+    """Turn a number from an editable table into cents: 123.45 -> 12345, an empty cell -> None.
+
+    Reads the number's digits as text, so nothing is rounded.
+    Raises ValueError if it has fractions of a cent.
+    """
+    if dollars is None or math.isnan(dollars):
+        return None
+    if abs(dollars) >= 1e13:   # above this, a float can't hold every cent
+        raise ValueError(f"Amount is too large: {dollars}")
+    return parse_cents(repr(float(dollars)))
 
 
 def format_cents(cents: int) -> str:

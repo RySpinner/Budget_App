@@ -17,6 +17,7 @@ import pandas as pd
 import streamlit as st
 
 from app import charts
+from app.tables import show_table, signed
 from app.ui import md
 from budget.balances import account_summaries
 from budget.db import connect
@@ -31,11 +32,6 @@ from budget.transactions import months_with_data
 mode = "dark" if getattr(st.context.theme, "type", None) == "dark" else "light"
 today = date.today()
 this_month = today.replace(day=1)
-
-
-def signed(cents: int) -> str:
-    """+$1.00 / -$1.00 / $0.00, for changes."""
-    return ("+" if cents > 0 else "") + format_cents(cents)
 
 
 def up_down(cents: int, up: str = "up", down: str = "down") -> str | None:
@@ -140,8 +136,7 @@ if not is_household:
     sum_lines.append(("+ Moved to other people's accounts" if g.other_people_cents <= 0
                       else "− Moved in from other people's accounts", -g.other_people_cents))
 sum_lines.append(("= Actually saved", g.saved_cents))
-st.dataframe(pd.DataFrame([{"": name, "Amount": signed(c)} for name, c in sum_lines]),
-             hide_index=True, width=420)
+show_table([{"": name, "Amount": c} for name, c in sum_lines], changes=["Amount"], width=420)
 
 # ---------------------------------------------------------------------------
 # Why the bank & cash balance changed
@@ -162,14 +157,14 @@ st.caption(md(f"{format_cents(g.held_start_cents)} at the start, {format_cents(g
 rows, level = [], 0
 for name, c in shown:
     rows.append({"Step": name, "start": level, "end": level + c, "Series": "Money in" if c > 0 else "Money out",
-                 "Amount": signed(c)})
+                 "cents": c, "Amount": signed(c)})
     level += c
-rows.append({"Step": "Change", "start": 0, "end": level, "Series": "Total", "Amount": signed(level)})
+rows.append({"Step": "Change", "start": 0, "end": level, "Series": "Total",
+             "cents": level, "Amount": signed(level)})
 if shown:
     st.altair_chart(charts.waterfall_chart(pd.DataFrame(rows), mode), width="stretch")
 with st.expander("Table", expanded=not shown):
-    st.dataframe(pd.DataFrame([{"": r["Step"], "Amount": r["Amount"]} for r in rows]),
-                 hide_index=True, width="stretch")
+    show_table([{"": r["Step"], "Amount": r["cents"]} for r in rows], changes=["Amount"])
 if g.bank[OWN_BANK]:
     st.caption("“Between your own accounts” is usually $0 (checking → savings cancels out); "
                "anything left is a transfer whose other side posts in another month.")
@@ -193,7 +188,7 @@ with st.expander("Where “actually saved” comes from"):
         ("+ Transfers posting in another month", g.in_transit_cents),
         ("= Actually saved", g.saved_cents),
     ]
-    st.dataframe(pd.DataFrame([{"": n, "Amount": signed(c)} for n, c in parts]), hide_index=True, width="stretch")
+    show_table([{"": n, "Amount": c} for n, c in parts], changes=["Amount"])
     st.caption("By posting date, like the balances, so income and spending can differ a little from the "
                "Dashboard's “Money in and out”, which follows purchase dates like the budgets.")
 
@@ -219,16 +214,16 @@ for a in sorted(g.accounts, key=lambda a: (OWNER_ORDER.get(a.owner, 99), a.is_ca
         "Account": a.display_name + (" (started this month)" if a.started_this_month else ""),
         "Owner": a.owner,
         "Held / owed": "owed" if a.is_card else "held",
-        "Start": format_cents(a.start_cents),
-        "Income": signed(lines["income"]),
-        "Spending": signed(lines["expense"]),
-        "Transfers": signed(lines["transfer"]),
-        "Other": signed(lines["other"]),
-        "End": format_cents(a.end_cents),
-        "Change": signed(a.change_cents),
+        "Start": a.start_cents,
+        "Income": lines["income"],
+        "Spending": lines["expense"],
+        "Transfers": lines["transfer"],
+        "Other": lines["other"],
+        "End": a.end_cents,
+        "Change": a.change_cents,
         "Bank check": statuses.get(a.id, "—"),
     })
-st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch")
+show_table(table, money=["Start", "End"], changes=["Income", "Spending", "Transfers", "Other", "Change"])
 
 # ---------------------------------------------------------------------------
 # Trend
@@ -243,10 +238,11 @@ if any(m.saved_cents for m in series):
                            "cents": m.saved_cents, "Amount": signed(m.saved_cents)} for m in series])
     st.altair_chart(charts.saved_trend_chart(trend, mode), width="stretch")
 with st.expander("Table"):
-    st.dataframe(pd.DataFrame([
-        {"Month": m.month.strftime("%b %Y"), "Actually saved": signed(m.saved_cents),
-         "Bank & cash at the end": format_cents(m.held_end_cents), "Bank & cash change": signed(m.held_change_cents),
-         "Owed on cards at the end": format_cents(m.owed_end_cents), "Card change": signed(m.owed_change_cents),
+    show_table([
+        {"Month": m.month, "Actually saved": m.saved_cents,
+         "Bank & cash at the end": m.held_end_cents, "Bank & cash change": m.held_change_cents,
+         "Owed on cards at the end": m.owed_end_cents, "Card change": m.owed_change_cents,
          "Provisional": "yes" if m.provisional else ""}
         for m in reversed(series)
-    ]), hide_index=True, width="stretch")
+    ], months=["Month"], money=["Bank & cash at the end", "Owed on cards at the end"],
+        changes=["Actually saved", "Bank & cash change", "Card change"])

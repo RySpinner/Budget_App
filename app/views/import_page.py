@@ -9,6 +9,7 @@ import streamlit as st
 
 from budget.balances import reconciled_rows_in_batch
 from budget.categories import subcategory_choices
+from app.tables import show_table
 from app.ui import md
 from budget.db import connect
 from budget.importer import commit_import, detect_account, preview_import, undo_import
@@ -44,23 +45,24 @@ if not accounts:
     st.stop()
 
 
-def rows_table(rows) -> pd.DataFrame:
-    """Rows for display. Amounts are shown as text, so no floats are involved.
+def show_rows(rows) -> None:
+    """Show parsed rows.
 
     `rows` holds (ParsedRow, merchant, matching rule or None, label for the Type column).
     """
-    return pd.DataFrame(
+    show_table(
         [
             {
                 "Date": r.txn_date or r.posted_date,
-                "Amount": format_cents(r.amount_cents),
+                "Amount": r.amount_cents,
                 "Merchant": merchant,
                 "Type": label,
                 "Category (from rules)": category_names.get(rule.category_id) if rule else "",
                 "Bank description": r.raw_description,
             }
             for r, merchant, rule, label in rows
-        ]
+        ],
+        money=["Amount"],
     )
 
 
@@ -142,24 +144,17 @@ for f in uploaded or []:
 
         if preview.new_rows:
             st.markdown("**New rows**")
-            st.dataframe(
-                rows_table([(n.parsed, n.merchant, n.rule, n.label) for n in preview.new_rows]),
-                hide_index=True, width="stretch",
-            )
+            show_rows([(n.parsed, n.merchant, n.rule, n.label) for n in preview.new_rows])
         else:
             st.write("Nothing new in this file.")
 
         if preview.excluded_rows:
             with st.expander(f"Excluded rows ({len(preview.excluded_rows)}): not stored"):
-                st.dataframe(rows_table([(r, "", None, describe(r.kind, r.amount_cents, r.reason))
-                                         for r in preview.excluded_rows]),
-                             hide_index=True, width="stretch")
+                show_rows([(r, "", None, describe(r.kind, r.amount_cents, r.reason))
+                           for r in preview.excluded_rows])
         if preview.duplicate_rows:
             with st.expander(f"Duplicate rows ({len(preview.duplicate_rows)}): already in the database"):
-                st.dataframe(
-                    rows_table([(n.parsed, n.merchant, None, n.label) for n in preview.duplicate_rows]),
-                    hide_index=True, width="stretch",
-                )
+                show_rows([(n.parsed, n.merchant, None, n.label) for n in preview.duplicate_rows])
 
         if st.button(
             f"Import {len(preview.new_rows)} new rows",

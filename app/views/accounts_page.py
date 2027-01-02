@@ -15,9 +15,9 @@ except what a person or an import entered.
 
 from datetime import date
 
-import pandas as pd
 import streamlit as st
 
+from app.tables import show_table
 from app.ui import md
 from budget.balances import (
     ACCOUNT_TYPES, account_summaries, add_adjustment, delete_snapshot, earliest_snapshot,
@@ -72,22 +72,22 @@ st.caption("Balances are worked out from each account's opening balance plus its
            "zero means a missing or duplicated row, or a wrong opening balance.")
 
 if summaries:
-    st.dataframe(
-        pd.DataFrame([
+    show_table(
+        [
             {
                 "Account": a.display_name,
                 "Type": TYPE_LABELS.get(a.account_type, a.account_type),
                 "Owner": a.owner,
-                "Balance today": money_or_dash(a.balance_cents),
-                "Bank balance": (f"{format_cents(a.bank_cents)} on {long_date(a.bank_date)}"
-                                 if a.bank_date else "—"),
-                "Difference": money_or_dash(a.difference_cents),
-                "Reconciled through": long_date(a.reconciled_through) if a.reconciled_through else "—",
+                "Balance today": a.balance_cents,
+                "Bank balance": a.bank_cents,
+                "Bank balance date": a.bank_date,
+                "Difference": a.difference_cents,
+                "Reconciled through": a.reconciled_through,
                 "Status": a.status,
             }
             for a in summaries
-        ]),
-        hide_index=True, width="stretch",
+        ],
+        money=["Balance today", "Bank balance", "Difference"], days=["Bank balance date", "Reconciled through"],
     )
 
 # ---------------------------------------------------------------------------
@@ -138,19 +138,20 @@ if account_id is not None:
         st.write("No bank balances yet. They come from an import with a balance column, or type one in below "
                  "(e.g. from a statement).")
     else:
-        st.dataframe(
-            pd.DataFrame([
+        show_table(
+            [
                 {
-                    "Date": long_date(h.as_of_date),
-                    "Bank says": format_cents(h.bank_cents),
-                    "Our balance": money_or_dash(h.computed_cents),
-                    "Difference": ("before the opening balance" if h.difference_cents is None
-                                   else "✓ 0" if h.difference_cents == 0 else format_cents(h.difference_cents)),
+                    "Date": h.as_of_date,
+                    "Bank says": h.bank_cents,
+                    "Our balance": h.computed_cents,
+                    "Difference": h.difference_cents,
+                    "Check": ("before the opening balance" if h.difference_cents is None
+                              else "✓ Matches" if h.difference_cents == 0 else "⚠ Off"),
                     "Source": SOURCE_LABELS.get(h.source, h.source),
                 }
                 for h in history
-            ]),
-            hide_index=True, width="stretch",
+            ],
+            days=["Date"], money=["Bank says", "Our balance", "Difference"],
         )
         latest = history[0]
         if latest.difference_cents and a.opening_balance_date is None:

@@ -353,6 +353,13 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 170. **The "Saved" message has a permanent slot** (`banner`). Before, its disappearance on the next edit shifted the page and the browser rebuilt the table.
 171. **Review tables are shown at full height, with Save above them.** Streamlit (1.50 to 1.69 checked) scrolls an open dropdown back to the top when the mouse leaves the table, so the menu should stay within it. It can still happen in the last 8 or so rows; typing part of the category name avoids it. Picking categories outside the table would remove it completely, but is slower for many rows.
 
+### Sorting in tables (2027-01-02)
+172. **Money, month and date columns hold real numbers and dates**, formatted by the column (`app/tables.py`). This needs Streamlit 1.52 or newer, for the text shown in empty cells.
+173. **Empty cells sort as zero** (between negative and positive amounts) and empty dates sort first. That's how Streamlit sorts; it can't be changed from Python.
+174. **Editable amounts (Rules min/max, Budgets "New amount") are number columns.** Recent Streamlit versions ignore an entry with "$" or a comma and leave the cell as it was, so the help text says to leave them out. Fractions of a cent give an error on Save.
+175. **Split amounts are still text.** Streamlit doesn't sort tables where rows can be added, so a number column would gain nothing there.
+176. **Cells that mixed two things were separated:** Accounts has "Bank balance" and "Bank balance date"; the reconciliation history has "Difference" (an amount) and "Check" (✓ Matches / ⚠ Off / before the opening balance).
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 
@@ -360,6 +367,7 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 
 ## Decided (confirmed by the owner)
 
+- **[2027-01-02] Floats may display money, never calculate it.** Whole cents stay the smallest unit, and all arithmetic uses the integers. Replaces the blanket "never use floats for amounts" rule, so that table columns can sort by value (CLAUDE.md; details: #172–176).
 - **[2027-01-02] SoFi duplicates are found with the "Current balance" column,** because SoFi can change a transaction's description and type between exports (details: #163–167).
 - **[2026-11-01] Starting taxonomy:** seed the SPEC §4 table as-is. The taxonomy itself is still OPEN until both partners confirm.
 - **[2026-11-01] People and cards** live in the untracked `seed/local.toml`. The committed example file uses placeholders.
