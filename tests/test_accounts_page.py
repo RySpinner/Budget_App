@@ -47,7 +47,8 @@ def test_list_shows_difference(db, monkeypatch):
     assert not app.exception
     table = app.dataframe[0].value
     bank = table[table["Account"] == "Bank"].iloc[0]
-    assert (bank["Balance today"], bank["Difference"], bank["Status"]) == ("$975.00", "-$5.00", "⚠ Off by $5.00")
+    assert (bank["Balance today"], bank["Difference"], bank["Status"]) == (975.00, -5.00, "⚠ Off by $5.00")
+    assert (bank["Bank balance"], bank["Bank balance date"]) == (970.00, date(2026, 11, 2))
 
 
 def test_adjust_then_reconcile(db, monkeypatch):

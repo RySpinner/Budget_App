@@ -13,7 +13,10 @@ v1 (credit-card spending) is built; v2 (bank accounts, transfers, balances: "dou
 - At the end of a session, add a short summary in `docs/sessions/<date>.md`.
 
 ## Non-negotiables
-- Money is stored as integer cents. Never use floats for amounts.
+- Whole cents are the smallest unit of money. Amounts are stored and calculated as integer cents.
+  - Floats are allowed only to display an amount (e.g. so a table column sorts by value), made from the cents at the last moment with `display_dollars`. Never do arithmetic on them, compare them or store them.
+  - An amount typed into a number column arrives as a float. Turn it into cents with `cents_from_typed` before anything else uses it; fractions of a cent are rejected, never rounded.
+- Table columns hold real numbers and dates, not formatted text, so they sort by value (`app/tables.py`).
 - Running totals and budget-to-date are computed, never stored.
 - Rules must never overwrite a category where `category_source = 'manual'` (from v2, the same applies to `kind_source` and transfer links).
 - Transfers never count as spending or income: the two legs of a transfer sum to zero and stay out of spending reports.

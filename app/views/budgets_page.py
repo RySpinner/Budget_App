@@ -6,13 +6,13 @@ budget they had, so history is never rewritten.
 
 from datetime import date
 
-import pandas as pd
 import streamlit as st
 
+from app.tables import display_table, money_column
 from app.ui import md
 from budget.budgets import budget_history, delete_budget, set_budget
 from budget.db import connect
-from budget.money import format_cents, parse_cents
+from budget.money import cents_from_typed, format_cents
 from budget.reports import add_months
 
 state = st.session_state
@@ -40,27 +40,28 @@ with connect() as conn:
     ).fetchall()
     history = budget_history(conn)
 
-st.caption("Type a monthly amount (e.g. 450 or 450.00) for any category you want to change; "
+st.caption("Type a monthly amount (e.g. 450 or 1200.50, no $ or commas) for any category you want to change; "
            "leave the rest blank. 0 means a budget of zero.")
-table = pd.DataFrame([
-    {"id": r[0], "Category": r[1],
-     f"Budget in {from_month:%b %Y}": format_cents(r[2]) if r[2] is not None else "not set",
-     "New amount": ""}
-    for r in rows
-])
+current = f"Budget in {from_month:%b %Y}"
+table = display_table(
+    [{"id": r[0], "Category": r[1], current: r[2], "New amount": None} for r in rows],
+    money=[current, "New amount"],
+)
 edited = st.data_editor(
     table, key=f"budget_editor_{state.budgets_round}_{from_month}", hide_index=True, width="stretch",
     disabled=[c for c in table.columns if c != "New amount"],
-    column_config={"id": None, "New amount": st.column_config.TextColumn(help="Monthly amount, e.g. 450.00")},
+    column_config={"id": None, current: money_column(),
+                   "New amount": money_column(help="Monthly amount, e.g. 450.00 (no $ or commas)")},
+    placeholder="—",
 )
 
-changes = [(int(r["id"]), r["Category"], str(r["New amount"] or "").strip())
-           for _, r in edited.iterrows() if str(r["New amount"] or "").strip()]
+typed = edited[edited["New amount"].notna()]   # 0 counts: it means a budget of zero
+changes = [(int(r["id"]), r["Category"], r["New amount"]) for _, r in typed.iterrows()]
 if st.button(f"Save {len(changes)} budget{'s' if len(changes) != 1 else ''}", type="primary", disabled=not changes):
     errors, parsed = [], []
-    for cat_id, name, text in changes:
+    for cat_id, name, dollars in changes:
         try:
-            parsed.append((cat_id, name, parse_cents(text)))
+            parsed.append((cat_id, name, cents_from_typed(dollars)))
         except ValueError as e:
             errors.append(f"{name}: {e}")
     if errors:
@@ -82,14 +83,16 @@ st.header("History")
 if not history:
     st.write("No budgets set yet.")
 else:
-    hist = pd.DataFrame([
-        {"id": b.id, "Category": b.category, "From": b.effective_from.strftime("%B %Y"),
-         "Monthly amount": format_cents(b.monthly_amount_cents), "Delete": False}
+    hist = display_table([
+        {"id": b.id, "Category": b.category, "From": b.effective_from,
+         "Monthly amount": b.monthly_amount_cents, "Delete": False}
         for b in history
-    ])
+    ], money=["Monthly amount"])
     hist_edit = st.data_editor(
         hist, key=f"budget_history_{state.budgets_round}", hide_index=True, width="stretch",
-        disabled=["Category", "From", "Monthly amount"], column_config={"id": None},
+        disabled=["Category", "From", "Monthly amount"],
+        column_config={"id": None, "From": st.column_config.DateColumn(format="MMMM YYYY"),
+                       "Monthly amount": money_column()},
     )
     to_delete = [int(r["id"]) for _, r in hist_edit.iterrows() if r["Delete"]]
     st.caption("Deleting a row makes the previous row (if any) apply again from that month.")

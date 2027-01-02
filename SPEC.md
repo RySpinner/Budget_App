@@ -48,7 +48,7 @@ Out of scope for now: automatic bank connections (Plaid etc.), investment *holdi
 - **Database:** PostgreSQL on a Raspberry Pi (always on).
 - **App:** Python + Streamlit, also running on the Pi as a background service that starts on boot. Accessed from any browser on the home network.
 - **Development:** code written on a laptop, pointed at the Pi's database (or a dev database), then deployed to the Pi.
-- **Money:** stored as integer cents (`BIGINT`).
+- **Money:** stored as integer cents (`BIGINT`), and every calculation uses them. Floats only ever display an amount.
   - **Sign convention** (unchanged from v1): a positive amount works *against* the household. It's money leaving an asset account (checking, savings, cash), or more owed on a liability (credit card). Negative is the reverse: a deposit, a refund, a card payment received.
   - So for an asset, balance = opening − Σ amounts; for a liability, amount owed = opening + Σ amounts.
 - **Dates:** stored as `DATE`. No times or time zones needed.

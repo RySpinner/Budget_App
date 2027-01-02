@@ -73,4 +73,4 @@ def test_one_person(db, monkeypatch):
     assert metrics["Actually saved"] == "$1,955.00"            # the move isn't spending
     summary = app.dataframe[0].value
     lines = dict(zip(summary.iloc[:, 0], summary["Amount"]))
-    assert lines["+ Moved to other people's accounts"] == "+$1,000.00"
+    assert lines["+ Moved to other people's accounts"] == 1000.00

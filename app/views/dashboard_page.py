@@ -14,10 +14,11 @@ import pandas as pd
 import streamlit as st
 
 from app import charts
+from app.tables import money_column, show_table
 from app.ui import md
 from budget.balances import account_summaries
 from budget.db import connect
-from budget.money import format_cents
+from budget.money import display_dollars, format_cents
 from budget.reports import (
     add_months, as_of_day, books_check, cash_flow, category_pace, category_trend, month_end, monthly_trend,
     net_worth, net_worth_series, subcategory_totals, uncategorized_cents,
@@ -113,8 +114,11 @@ else:
         for p in pace_rows
     ])
     st.altair_chart(charts.pace_chart(pace_df, mode), width="stretch")
-    st.dataframe(pace_df[["Category", "Spent", "Pace to date", "Budget", "Status"]],
-                 hide_index=True, width="stretch")
+    show_table([
+        {"Category": p.name, "Spent": p.spent_cents, "Pace to date": p.pace_cents, "Budget": p.budget_cents,
+         "Status": STATUS_LABELS[p.status]}
+        for p in pace_rows
+    ], money=["Spent", "Pace to date", "Budget"])
 
 # ---------------------------------------------------------------------------
 # Month-over-month trend
@@ -135,7 +139,8 @@ else:
                                      aggfunc="sum", fill_value=0)
         table = table.reindex([c for c in category_order + [charts.UNCATEGORIZED] if c in table.index])
         table.columns = [m.strftime("%b %Y") for m in table.columns]
-        st.dataframe(table.map(format_cents), width="stretch")
+        st.dataframe(table.map(display_dollars), column_config={m: money_column() for m in table.columns},
+                     width="stretch")
 
 # ---------------------------------------------------------------------------
 # Drill-down
@@ -155,7 +160,7 @@ if top_id is not None:
             sub_df = pd.DataFrame([{"Subcategory": s.name, "cents": s.amount_cents,
                                     "Amount": format_cents(s.amount_cents)} for s in subs])
             st.altair_chart(charts.ranked_bars(sub_df, mode), width="stretch")
-            st.dataframe(sub_df[["Subcategory", "Amount"]], hide_index=True, width="stretch")
+            show_table([{"Subcategory": s.name, "Amount": s.amount_cents} for s in subs], money=["Amount"])
         else:
             st.write("No spending in this category this month.")
     with right:
@@ -169,10 +174,8 @@ if top_id is not None:
                              "cents": budget, "Amount": format_cents(budget)})
         st.altair_chart(charts.category_trend_chart(pd.DataFrame(rows), mode), width="stretch")
         with st.expander("Table"):
-            st.dataframe(pd.DataFrame([
-                {"Month": m.strftime("%b %Y"), "Spent": format_cents(s),
-                 "Budget": format_cents(b) if b is not None else "—"} for m, s, b in cat_trend
-            ]), hide_index=True, width="stretch")
+            show_table([{"Month": m, "Spent": s, "Budget": b} for m, s, b in cat_trend],
+                       months=["Month"], money=["Spent", "Budget"])
 
 
 # ---------------------------------------------------------------------------
@@ -204,13 +207,12 @@ if any(f.income_cents or f.spending_cents for f in flows):
                           "cents": f.spending_cents, "Amount": format_cents(f.spending_cents)})
     st.altair_chart(charts.cash_flow_chart(pd.DataFrame(flow_rows), mode), width="stretch")
     with st.expander("Table"):
-        st.dataframe(pd.DataFrame([
-            {"Month": f.month.strftime("%b %Y"), "Income": format_cents(f.income_cents),
-             "Spending": format_cents(f.spending_cents),
-             "Saved (overspent)": format_cents(f.saved_cents),
-             "Not sorted yet": f"{f.unsorted_count} rows" if f.unsorted_count else "—"}
+        show_table([
+            {"Month": f.month, "Income": f.income_cents, "Spending": f.spending_cents,
+             "Saved (overspent)": f.saved_cents, "Not sorted yet": f.unsorted_count or None}
             for f in reversed(flows)
-        ]), hide_index=True, width="stretch")
+        ], months=["Month"], money=["Income", "Spending", "Saved (overspent)"],
+            column_config={"Not sorted yet": st.column_config.NumberColumn(format="%d rows")})
 
 # ---------------------------------------------------------------------------
 # Net worth
@@ -244,18 +246,17 @@ if len(series) > 1:
                            "cents": p.net_cents, "Amount": format_cents(p.net_cents)} for p in series])
     st.altair_chart(charts.net_worth_chart(nw_df, mode), width="stretch")
     with st.expander("Table"):
-        st.dataframe(pd.DataFrame([
-            {"On": f"{p.as_of:%b} {p.as_of.day}, {p.as_of:%Y}", "Held": format_cents(p.assets_cents),
-             "Owed": format_cents(p.liabilities_cents), "Net worth": format_cents(p.net_cents)}
+        show_table([
+            {"On": p.as_of, "Held": p.assets_cents, "Owed": p.liabilities_cents, "Net worth": p.net_cents}
             for p in reversed(series)
-        ]), hide_index=True, width="stretch")
+        ], days=["On"], money=["Held", "Owed", "Net worth"])
 
 st.subheader("Accounts")
-st.dataframe(pd.DataFrame([
-    {"Account": a.display_name, "Balance": "—" if a.balance_cents is None else format_cents(a.balance_cents),
+show_table([
+    {"Account": a.display_name, "Balance": a.balance_cents,
      "Held / owed": "owed" if a.account_class == "liability" else "held", "Status": a.status}
     for a in month_accounts
-]), hide_index=True, width="stretch")
+], money=["Balance"])
 
 check_period = f"{month:%B %Y}" if nw_day == month_end(month) else f"{month:%B} 1–{nw_day.day}, {month:%Y}"
 with st.expander(f"Does it add up? (books check for {check_period})"):
@@ -272,8 +273,7 @@ with st.expander(f"Does it add up? (books check for {check_period})"):
         ("Accounts starting this month (opening balances)", check.openings_cents),
         ("Change in net worth", check.net_worth_change_cents),
     ]
-    st.dataframe(pd.DataFrame([{"": name, "Amount": format_cents(cents)} for name, cents in lines]),
-                 hide_index=True, width="stretch")
+    show_table([{"": name, "Amount": cents} for name, cents in lines], money=["Amount"])
     if check.unexplained_cents:
         st.error(md(f"The parts don't add up: {format_cents(check.unexplained_cents)} is unexplained. "
                     "This points to a bug; please report it."))

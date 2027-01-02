@@ -6,13 +6,13 @@ A rule sets a category, or marks rows as a transfer between our accounts
 by hand are never changed by rules.
 """
 
-import pandas as pd
 import streamlit as st
 
 from budget.categories import subcategory_choices
+from app.tables import display_table, money_column
 from app.ui import md
 from budget.db import connect
-from budget.money import format_cents, parse_cents
+from budget.money import cents_from_typed
 from budget.rules import MATCH_TYPES, apply_rules, create_rule, validate_rule
 
 TRANSFER_LABEL = "↔ Transfer between our accounts"
@@ -63,11 +63,6 @@ def rule_target(sets: str | None, account_id: int | None, other: str | None) -> 
     return {"category_id": label_to_id[sets], "is_transfer": False, "counterpart_account_id": None}
 
 
-def optional_cents(text) -> int | None:
-    text = str(text or "").strip()
-    return parse_cents(text) if text else None
-
-
 def run_rules_message(r) -> str:
     return (f"Rules re-run: {r.categorized} newly sorted, {r.changed} changed, "
             f"{r.uncategorized} sent back to Review.")
@@ -79,7 +74,7 @@ def run_rules_message(r) -> str:
 if not rules:
     st.write("No rules yet. Create them from the Review page or with the form below.")
 else:
-    table = pd.DataFrame(
+    table = display_table(
         [
             {
                 "id": r[0],
@@ -91,13 +86,14 @@ else:
                 "Other account": accounts.get(r[12], NO_ACCOUNT),
                 "Merchant name": r[6] or "",
                 "Account": accounts.get(r[7], ANY_ACCOUNT),
-                "Min amount": format_cents(r[8]) if r[8] is not None else "",
-                "Max amount": format_cents(r[9]) if r[9] is not None else "",
+                "Min amount": r[8],
+                "Max amount": r[9],
                 "Used by": r[10],
                 "Delete": False,
             }
             for r in rules
-        ]
+        ],
+        money=["Min amount", "Max amount"],
     )
     edited = st.data_editor(
         table,
@@ -105,6 +101,7 @@ else:
         hide_index=True,
         width="stretch",
         disabled=["Used by"],
+        placeholder="",
         column_config={
             "id": None,
             "Priority": st.column_config.NumberColumn(step=1, format="%d", help="Lower runs first"),
@@ -116,8 +113,8 @@ else:
                 help="Transfer rules only: the account on the other side, if known (helps matching)"),
             "Merchant name": st.column_config.TextColumn(help="Optional display name to apply"),
             "Account": st.column_config.SelectboxColumn(options=list(account_label_to_id), required=True),
-            "Min amount": st.column_config.TextColumn(help="Optional, e.g. 10.00"),
-            "Max amount": st.column_config.TextColumn(help="Optional, e.g. 200.00"),
+            "Min amount": money_column(help="Optional, e.g. 10.00 (no $ or commas)"),
+            "Max amount": money_column(help="Optional, e.g. 200.00 (no $ or commas)"),
             "Used by": st.column_config.NumberColumn(help="Transactions currently categorized by this rule"),
         },
     )
@@ -131,7 +128,7 @@ else:
                 continue
             try:
                 validate_rule(row["Match"], str(row["Pattern"] or ""))
-                low, high = optional_cents(row["Min amount"]), optional_cents(row["Max amount"])
+                low, high = cents_from_typed(row["Min amount"]), cents_from_typed(row["Max amount"])
                 if low is not None and high is not None and low > high:
                     raise ValueError("Min amount is more than max amount")
                 account_id = account_label_to_id[row["Account"]]

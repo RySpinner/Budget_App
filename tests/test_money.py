@@ -1,6 +1,6 @@
 import pytest
 
-from budget.money import format_cents, parse_cents
+from budget.money import cents_from_typed, display_dollars, format_cents, parse_cents
 
 
 @pytest.mark.parametrize("text, cents", [
@@ -28,3 +28,25 @@ def test_format_plain_round_trips():
     for cents in [0, 5, 1234, -1525, 102399]:
         assert parse_cents(format_plain(cents)) == cents
     assert format_plain(-500) == "-5.00"
+
+
+def test_display_dollars_and_back_is_exact():
+    """Showing an amount and reading it back never moves it by a cent, also where floats are inexact."""
+    for cents in [*range(-20_000, 20_001), 110, 1_000_10, 123_456_789_01, 999_999_999_999_99]:
+        assert cents_from_typed(display_dollars(cents)) == cents
+    assert display_dollars(None) is None
+
+
+@pytest.mark.parametrize("empty", [None, float("nan")])
+def test_empty_typed_amount(empty):
+    assert cents_from_typed(empty) is None
+
+
+def test_typed_zero_is_not_empty():
+    assert cents_from_typed(0.0) == 0
+
+
+@pytest.mark.parametrize("bad", [1.005, 0.1 + 0.2, 1e13, float("inf")])
+def test_typed_amount_is_rejected_not_rounded(bad):
+    with pytest.raises(ValueError):
+        cents_from_typed(bad)

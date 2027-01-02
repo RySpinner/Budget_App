@@ -22,6 +22,7 @@ from datetime import date, timedelta
 import pandas as pd
 import streamlit as st
 
+from app.tables import display_table, money_column
 from app.ui import md
 from budget.categories import subcategory_choices
 from budget.db import connect
@@ -159,12 +160,12 @@ with tab_uncat:
             "ignoring case) and also applies to other uncategorized rows. For a transfer, the rule only "
             "applies to the same account; **Other account** (optional) says where the money went or came from."
         )
-        table = pd.DataFrame(
+        table = display_table(
             [
                 {
                     "id": r[0],
                     "Date": r[1],
-                    "Amount": format_cents(r[2]),
+                    "Amount": r[2],
                     "Account": r[3],
                     "Merchant": r[4],
                     "Category": None,
@@ -176,7 +177,8 @@ with tab_uncat:
                     "account_id": r[6],
                 }
                 for r in uncategorized
-            ]
+            ],
+            money=["Amount"],
         )
         save_area = st.container()   # above the table, which can be long
         edited = st.data_editor(
@@ -188,6 +190,7 @@ with tab_uncat:
             disabled=["Date", "Amount", "Account", "Merchant", "Bank description"],
             column_config={
                 "id": None,  # hidden, but kept so we know which row is which
+                "Amount": money_column(),
                 "account_id": None,
                 "Category": st.column_config.SelectboxColumn(options=category_options, width="medium"),
                 "Note": st.column_config.TextColumn(width="medium", help="What it was, in your own words (optional)"),
@@ -341,12 +344,12 @@ with tab_care:
             f"was), or **{TRANSFER_LABEL}** and then link it under Unmatched transfers (an ATM withdrawal is "
             "usually a transfer to Cash)."
         )
-        care_table = pd.DataFrame(
+        care_table = display_table(
             [
                 {
                     "id": r[0],
                     "Date": r[1],
-                    "Amount": format_cents(r[2]),
+                    "Amount": r[2],
                     "Account": r[3],
                     "Why": r[6],
                     # The full bank text: merchant cleanup would drop a check number.
@@ -355,7 +358,8 @@ with tab_care:
                     "Note": r[7] or "",
                 }
                 for r in care
-            ]
+            ],
+            money=["Amount"],
         )
         care_save_area = st.container()
         care_edited = st.data_editor(
@@ -367,6 +371,7 @@ with tab_care:
             disabled=["Date", "Amount", "Account", "Why", "Bank description"],
             column_config={
                 "id": None,
+                "Amount": money_column(),
                 "Category": st.column_config.SelectboxColumn(options=category_options, width="medium"),
                 "Note": st.column_config.TextColumn(width="medium", help="What it was, e.g. who the check went to"),
             },

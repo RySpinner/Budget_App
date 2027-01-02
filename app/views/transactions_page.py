@@ -16,6 +16,7 @@ from budget.balances import reconciled_through_if_affected
 from budget.categories import subcategory_choices
 from budget.db import connect
 from budget.money import format_cents, format_plain, parse_cents
+from app.tables import display_table, money_column
 from app.ui import md
 from budget.parsers.base import describe
 from budget.transactions import (
@@ -56,10 +57,6 @@ if not people:
 category_label_to_id = {label: cid for cid, label in all_categories.items()}
 active_category_labels = list(categories.values()) + [TRANSFER_LABEL]
 person_name_to_id = {name: pid for pid, name in people.items()}
-
-
-def money_or_blank(cents: int | None) -> str:
-    return "" if cents is None else format_cents(cents)
 
 
 def blank_to_none(value):
@@ -131,17 +128,17 @@ if kind == "adjustment":
 if not lines:
     st.write("No transactions match these filters.")
 else:
-    table = pd.DataFrame(
+    table = display_table(
         [
             {
                 "transaction_id": line.transaction_id,
                 "split_id": line.split_id,
                 "Date": line.effective_date,
-                "Amount": format_cents(line.amount_cents),
-                "Running total": format_cents(line.running_total_cents),
+                "Amount": line.amount_cents,
+                "Running total": line.running_total_cents,
                 "Merchant": line.merchant,
                 "Account": line.account,
-                "Budget to date": money_or_blank(line.budget_to_date_cents),
+                "Budget to date": line.budget_to_date_cents,
                 "Type": describe(line.kind, line.amount_cents),
                 "Category": TRANSFER_LABEL if line.kind == "transfer" else all_categories.get(line.category_id),
                 "Note": line.note or "",
@@ -150,7 +147,8 @@ else:
                 "Bank description": line.raw_description,
             }
             for line in lines
-        ]
+        ],
+        money=["Amount", "Running total", "Budget to date"],
     )
     if not sheet_view:
         table = table.drop(columns=["Budget to date"])
@@ -161,9 +159,13 @@ else:
         hide_index=True,
         width="stretch",
         disabled=[c for c in table.columns if c not in ("Category", "Note", "Purchaser")],
+        placeholder="",
         column_config={
             "transaction_id": None,
             "split_id": None,
+            "Amount": money_column(),
+            "Running total": money_column(),
+            "Budget to date": money_column(),
             "Category": st.column_config.SelectboxColumn(options=active_category_labels, width="medium"),
             "Purchaser": st.column_config.SelectboxColumn(options=list(person_name_to_id), required=True),
             "Note": st.column_config.TextColumn(width="medium"),
