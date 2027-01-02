@@ -20,6 +20,13 @@ PARSERS: dict[str, Callable[[str], list[ParsedRow]]] = {
     "apple-card": apple_card.parse,
 }
 
+# Banks that may reword a transaction between exports. The importer recognises
+# their rows by date, amount and running balance before looking at the
+# description. The value is the raw_row column that holds the running balance.
+BALANCE_COLUMNS: dict[str, str] = {
+    "sofi": sofi.BALANCE_COLUMN,
+}
+
 
 def get_parser(parser_key: str) -> Callable[[str], list[ParsedRow]]:
     try:

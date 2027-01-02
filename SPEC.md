@@ -184,6 +184,7 @@ Plus an optional `merchant_name` (cleaned name to apply).
    - Balance transfers between cards: `transfer`.
 3. If the CSV has a running-balance column, the last balance per date is saved as a `balance_snapshot` (`source = import`) *(v2)*.
 4. **Deduplication:** fingerprint = hash of `account_id`, dates, `amount_cents`, normalized `raw_description`, and an occurrence index. The occurrence index distinguishes legitimate identical rows (two same-price coffees on one day): the nth identical row in a file gets index n. Insert with `ON CONFLICT (fingerprint) DO NOTHING`, so overlapping imports are harmless.
+   - **SoFi** *(2027-01-02)*: SoFi may give the same transaction a different description and type in a later export, so its rows are first compared with stored ones by date, amount and **running balance**, and only then by description. Each stored row can match one row of the file. The stored row is kept as it is.
 5. Merchant cleanup: generic cleanup (strip processor prefixes like `SQ *`, `TST*`, trailing store numbers) then rule-provided names.
 6. Rules run on new rows (section 6), then the transfer matcher (section 6a).
 7. Preview screen shows counts (new / duplicate / excluded / needs review) and the new rows before the user confirms. Nothing is written until confirmation.

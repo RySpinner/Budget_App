@@ -28,6 +28,10 @@ The format (seen in a real export, as downloaded):
   just before it are Amount and Current balance, possibly split at their
   thousands commas; the field before those is Type; everything between Date
   and Type is the description, re-joined.
+- The same transaction can come back with a different Description and Type
+  in a later export (reported by the owner, 2027-01-02). The importer
+  therefore recognises SoFi rows by date, amount and Current balance; see
+  BALANCE_COLUMNS in budget/parsers/__init__.py.
 - Unconfirmed (see DECISIONS.md): the Type values for debit card purchases,
   transfers, ATM withdrawals, direct deposits and interest; how pending rows
   and amounts of $1,000 or more look.
@@ -42,6 +46,7 @@ from budget.money import parse_cents
 from budget.parsers.base import ParsedRow
 
 EXPECTED_COLUMNS = ["Date", "Description", "Type", "Amount", "Current balance", "Status"]
+BALANCE_COLUMN = "Current balance"
 
 TYPE_KINDS = {
     "DIRECT_DEPOSIT": ("income", "direct deposit"),

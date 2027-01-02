@@ -338,6 +338,13 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 161. **The trend skips leading months with no rows** (before any data), and "saved in <year> so far" adds up the months shown through the chosen month.
 162. **The "Bank check" column uses reconciliation as of the month's last day** (the same status labels as the Accounts page).
 
+### SoFi duplicates by running balance (2027-01-02)
+163. **Only SoFi uses the running balance to find duplicates** (`BALANCE_COLUMNS` in `budget/parsers/__init__.py`). BCU also has a running balance, but no rewording has been seen there.
+164. **Date and amount must still match.** Balance alone isn't enough, since an account can return to the same balance. If SoFi also changes a row's *date* between exports, that row still imports twice.
+165. **The description is still the fallback** when no stored row has that balance, so a balance SoFi restates later (e.g. a late row slotted into an earlier day) doesn't bring old rows in again.
+166. **The first version imported is kept:** description, type, category and edits don't change when a reworded copy turns up. The Import page says how many duplicates were reworded.
+167. **No migration, and duplicates already in the database are not removed.** The balance is read from `raw_row`, so older imports are recognised too. To clear existing duplicates: undo the later SoFi import and import its file again (this drops edits made to that import's rows).
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 
@@ -345,6 +352,7 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 
 ## Decided (confirmed by the owner)
 
+- **[2027-01-02] SoFi duplicates are found with the "Current balance" column,** because SoFi can change a transaction's description and type between exports (details: #163–167).
 - **[2026-11-01] Starting taxonomy:** seed the SPEC §4 table as-is. The taxonomy itself is still OPEN until both partners confirm.
 - **[2026-11-01] People and cards** live in the untracked `seed/local.toml`. The committed example file uses placeholders.
 - **[2026-11-01] Interest and fees count as spending** (not excluded). SPEC §5 updated.

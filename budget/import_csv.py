@@ -25,6 +25,8 @@ def show_preview(p) -> None:
     print(f"  rows in file:   {p.rows_in_file}")
     print(f"  new:            {len(p.new_rows)}")
     print(f"  duplicate:      {len(p.duplicate_rows)}")
+    if p.reworded_count:
+        print(f"    reworded:     {p.reworded_count}  (new description from the bank; recognised by running balance)")
     print(f"  excluded:       {len(p.excluded_rows)}")
     print(f"  uncategorized:  {p.uncategorized_count}")
     print(f"  transfers:      {p.transfer_count}  (e.g. card payments; linked to the other account when unambiguous)")

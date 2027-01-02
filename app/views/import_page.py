@@ -126,6 +126,9 @@ for f in uploaded or []:
         if preview.already_imported_batch_ids:
             batches = ", ".join(map(str, preview.already_imported_batch_ids))
             st.info(md(f"This exact file was already imported (batch {batches}). Duplicates will be skipped."))
+        if preview.reworded_count:
+            st.caption(md(f"{preview.reworded_count} of the duplicates have a new description from the bank. They were "
+                          "recognised by date, amount and running balance; the stored rows stay as they are."))
         if preview.unknown_kind_count:
             st.caption(md(f"{preview.unknown_kind_count} new rows aren't classified yet (spending, income or a "
                           "transfer); they go to **Review**."))

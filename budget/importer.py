@@ -9,6 +9,10 @@ from account, dates, amount, normalized description and an occurrence index,
 where the nth identical row within one file gets index n. Two same-price
 coffees on one day are therefore both kept, while importing an overlapping
 file again inserts nothing new.
+
+Some banks (SoFi) reword a transaction between exports, which changes its
+fingerprint. Their rows are compared with the stored ones by running balance
+first: see match_by_balance().
 """
 
 import hashlib
@@ -22,8 +26,9 @@ import psycopg
 
 from budget.config import archive_dir
 from budget.merchant import clean_merchant
+from budget.money import parse_cents
 from budget.needs_care import needs_care_reason
-from budget.parsers import PARSERS, get_parser
+from budget.parsers import BALANCE_COLUMNS, PARSERS, get_parser
 from budget.parsers.base import REWARDS_CREDIT, ParsedRow, describe
 from budget.rules import Rule, first_match, load_rules
 from budget.transfers import auto_match
@@ -36,6 +41,7 @@ class NewRow:
     merchant: str
     rule: Rule | None = None   # the rule that matched, if any (a category rule or a transfer rule)
     needs_care: str | None = None   # e.g. "ATM / cash": decided by hand in Review, never by rules
+    stored_description: str | None = None   # a duplicate the bank has reworded: the description already stored
 
     @property
     def kind(self) -> str | None:
@@ -89,6 +95,11 @@ class ImportPreview:
         return sum(1 for n in self.new_rows if n.kind is None)
 
     @property
+    def reworded_count(self) -> int:
+        """Duplicates recognised by their running balance although the bank changed the description."""
+        return sum(1 for d in self.duplicate_rows if d.stored_description is not None)
+
+    @property
     def transfer_count(self) -> int:
         """New transfer legs (e.g. card payments). They are linked to the other account's leg on import when that's unambiguous."""
         return sum(1 for n in self.new_rows if n.kind == "transfer")
@@ -118,6 +129,85 @@ def fingerprint_rows(account_id: int, rows: list[ParsedRow]) -> list[tuple[Parse
         key = (row.txn_date, row.posted_date, row.amount_cents, normalize_description(row.raw_description))
         seen[key] += 1
         result.append((row, fingerprint(account_id, row, seen[key])))
+    return result
+
+
+@dataclass
+class StoredRow:
+    """An already imported transaction, as far as match_by_balance() needs it."""
+    fingerprint: str
+    txn_date: date | None
+    amount_cents: int
+    raw_description: str
+    balance_cents: int | None
+
+
+def load_stored_rows(conn: psycopg.Connection, account_id: int, rows: list[ParsedRow],
+                     balance_column: str) -> list[StoredRow]:
+    """The account's imported transactions on the dates that appear in `rows`.
+
+    The running balance is read from raw_row, so this also works for rows
+    imported before balances were used to find duplicates.
+    """
+    return [
+        StoredRow(fp, day, amount, description, parse_cents(balance) if balance and balance.strip() else None)
+        for fp, day, amount, description, balance in conn.execute(
+            """SELECT fingerprint, txn_date, amount_cents, raw_description, raw_row->>%s
+                 FROM transactions
+                WHERE account_id = %s AND source = 'import' AND txn_date = ANY(%s)
+                ORDER BY id""",
+            (balance_column, account_id, [r.txn_date for r in rows]),
+        )
+    ]
+
+
+def match_by_balance(account_id: int, rows: list[ParsedRow],
+                     stored: list[StoredRow]) -> list[tuple[str, StoredRow | None]]:
+    """Pair each row with the stored transaction it repeats, for banks that reword descriptions.
+
+    Returns (fingerprint, stored row or None if the row is new), in the order of `rows`.
+
+    Date and amount must always agree. Beyond that, the surest matches are made first:
+      1. same running balance and same description;
+      2. same running balance (the bank reworded the row);
+      3. same description (the running balance was restated, or is missing).
+    A stored transaction is used up once matched, so two real transactions
+    that look alike in the file need two stored ones to both be duplicates.
+    """
+    def description(r):
+        return normalize_description(r.raw_description)
+
+    passes = [
+        lambda r: None if r.balance_cents is None else (r.balance_cents, description(r)),
+        lambda r: r.balance_cents,
+        description,
+    ]
+    matches: list[StoredRow | None] = [None] * len(rows)
+    unused = list(stored)
+    for key in passes:
+        for i, row in enumerate(rows):
+            if matches[i] is not None or key(row) is None:
+                continue
+            for candidate in unused:
+                if (candidate.txn_date, candidate.amount_cents, key(candidate)) == \
+                        (row.txn_date, row.amount_cents, key(row)):
+                    matches[i] = candidate
+                    unused.remove(candidate)
+                    break
+
+    # A new row takes the first free occurrence number: the usual one may already
+    # belong to a different transaction with the same description.
+    taken = {s.fingerprint for s in stored}
+    result = []
+    for row, match in zip(rows, matches):
+        if match is not None:
+            result.append((match.fingerprint, match))
+            continue
+        occurrence = 1
+        while (fp := fingerprint(account_id, row, occurrence)) in taken:
+            occurrence += 1
+        taken.add(fp)
+        result.append((fp, None))
     return result
 
 
@@ -192,21 +282,33 @@ def preview_import(conn: psycopg.Connection, account_id: int, filename: str, dat
     kept = [r for r in parsed if r.kind != "excluded"]
     excluded = [r for r in parsed if r.kind == "excluded"]
 
+    # For each kept row: its fingerprint, whether it's already stored, and the stored
+    # description if the bank has reworded it since.
+    identified: list[tuple[str, bool, str | None]] = []
+    if parser_key in BALANCE_COLUMNS:
+        stored = load_stored_rows(conn, account_id, kept, BALANCE_COLUMNS[parser_key])
+        for row, (fp, match) in zip(kept, match_by_balance(account_id, kept, stored)):
+            reworded = match is not None and (
+                normalize_description(match.raw_description) != normalize_description(row.raw_description))
+            identified.append((fp, match is not None, match.raw_description if reworded else None))
+    else:
+        fingerprints = [fp for _, fp in fingerprint_rows(account_id, kept)]
+        existing = {
+            r[0]
+            for r in conn.execute("SELECT fingerprint FROM transactions WHERE fingerprint = ANY(%s)", (fingerprints,))
+        }
+        identified = [(fp, fp in existing, None) for fp in fingerprints]
+
     rules = load_rules(conn)
-    candidates = []
-    for row, fp in fingerprint_rows(account_id, kept):
+    new_rows, duplicate_rows = [], []
+    for row, (fp, is_duplicate, stored_description) in zip(kept, identified):
         care = needs_care_reason(row.raw_description, row.kind)
         rule = None if care else first_match(rules, row.raw_description, account_id, row.amount_cents,
                                              row.kind, "parser" if row.kind else None)
         merchant = rule.merchant_name if rule and rule.merchant_name else clean_merchant(row.raw_description)
-        candidates.append(NewRow(parsed=row, fingerprint=fp, merchant=merchant, rule=rule, needs_care=care))
-    existing = {
-        r[0]
-        for r in conn.execute(
-            "SELECT fingerprint FROM transactions WHERE fingerprint = ANY(%s)",
-            ([c.fingerprint for c in candidates],),
-        )
-    }
+        (duplicate_rows if is_duplicate else new_rows).append(
+            NewRow(parsed=row, fingerprint=fp, merchant=merchant, rule=rule, needs_care=care,
+                   stored_description=stored_description))
     sha = hashlib.sha256(data).hexdigest()
     earlier = [
         r[0]
@@ -223,8 +325,8 @@ def preview_import(conn: psycopg.Connection, account_id: int, filename: str, dat
         file_bytes=data,
         file_sha256=sha,
         rows_in_file=len(parsed),
-        new_rows=[c for c in candidates if c.fingerprint not in existing],
-        duplicate_rows=[c for c in candidates if c.fingerprint in existing],
+        new_rows=new_rows,
+        duplicate_rows=duplicate_rows,
         excluded_rows=excluded,
         already_imported_batch_ids=earlier,
         # Only asset accounts for now: how a card export states what is owed hasn't been seen yet.
