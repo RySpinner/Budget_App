@@ -244,7 +244,7 @@ Implement as Postgres views where practical:
 
 1. **Import:** drag-and-drop CSVs, preview, confirm; list of past batches with undo.
 2. **Review:** the queue of rows needing a decision, in an editable table:
-   - **Uncategorized:** choose a category or mark as a transfer; "save as rule" checkbox.
+   - **Uncategorized:** choose a category or mark as a transfer; optional note (saved with or without a category); "save as rule" checkbox.
    - *(v2)* **Unmatched transfers:** link to the other leg, or reclassify.
    - *(v2)* **Needs care:** the PINNED types from section 5a.
 3. **Transactions:** full table with filters (month, category, account, kind, purchaser), inline editing of category, kind, purchaser and note, a split editor, and a manual-entry form (choose the account; Cash by default). Filtering by one top-level category reproduces the old per-sheet layout, with columns: date, amount, running monthly total, merchant, account, budget-to-date, note, purchaser.

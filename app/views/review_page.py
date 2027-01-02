@@ -1,8 +1,8 @@
 """Review page: the rows that need a decision, in three tabs.
 
 - Uncategorized: pick a category for any rows you want to handle now (leave
-  the rest blank), tick "Save as rule" to sort similar rows automatically
-  from now on, then press Save. Choosing "Transfer between our accounts"
+  the rest blank), add a note saying what it was if that helps, tick "Save as
+  rule" to sort similar rows automatically from now on, then press Save. Choosing "Transfer between our accounts"
   makes the row a transfer. A rule saved from it marks similar rows *in the
   same account* as transfers, and can name the account on the other side
   ("Other account"), which helps the transfer matcher.
@@ -12,6 +12,9 @@
   by giving it a category. Links made recently can be undone here.
 - Needs care: ATM, Venmo/Zelle and check rows (SPEC section 5a). Rules never
   sort these, so each gets a category (and ideally a note) by hand.
+
+In both tables a note is saved even if its row gets no category yet; the row
+then stays in the queue with its note.
 """
 
 from datetime import date, timedelta
@@ -44,6 +47,27 @@ def short_date(d: date) -> str:
     return f"{d:%b} {d.day}, {d:%Y}"
 
 
+def note_text(value) -> str:
+    """A Note cell as text; the editor returns None or NaN for an emptied cell."""
+    return "" if pd.isna(value) else str(value).strip()
+
+
+def changed_notes(before: pd.DataFrame, after: pd.DataFrame) -> pd.Series:
+    """True for each row whose note was edited."""
+    return before["Note"].map(note_text) != after["Note"].map(note_text)
+
+
+def saved_message(saved: pd.DataFrame) -> str:
+    """e.g. "Saved 3 rows. 1 row got a note only and stays here until it has a category."."""
+    message = f"Saved {plural(len(saved), 'row')}."
+    note_only = int(saved["Category"].isna().sum())
+    if note_only:
+        message += (f" {plural(note_only, 'row')} got a note only and "
+                    + ("stays here until it has a category." if note_only == 1
+                       else "stay here until they have a category."))
+    return message
+
+
 state = st.session_state
 state.setdefault("review_round", 0)   # bump to reset the editors after saving
 state.setdefault("review_flash", None)
@@ -69,7 +93,7 @@ with connect() as conn:
     uncategorized = conn.execute(
         """
         SELECT t.id, t.effective_date, t.amount_cents, a.display_name, t.merchant, t.raw_description,
-               t.account_id
+               t.account_id, t.note
           FROM transactions t
           JOIN accounts a ON a.id = t.account_id
          WHERE t.category_id IS NULL
@@ -116,7 +140,8 @@ with tab_uncat:
         st.caption(
             f"{len(uncategorized)} uncategorized. Choose a category (spending or income) for the rows you want "
             f"to handle, or **{TRANSFER_LABEL}** for money moving between your own accounts. Blank rows stay "
-            "in the queue. A saved rule uses the pattern shown (matched anywhere in the bank description, "
+            "in the queue. **Note** is free text, e.g. what an Amazon order was; it's saved even if you don't "
+            "choose a category yet. A saved rule uses the pattern shown (matched anywhere in the bank description, "
             "ignoring case) and also applies to other uncategorized rows. For a transfer, the rule only "
             "applies to the same account; **Other account** (optional) says where the money went or came from."
         )
@@ -129,6 +154,7 @@ with tab_uncat:
                     "Account": r[3],
                     "Merchant": r[4],
                     "Category": None,
+                    "Note": r[7] or "",
                     "Other account": NO_ACCOUNT,
                     "Save as rule": False,
                     "Rule pattern": suggest_pattern(r[4], r[5]),
@@ -148,6 +174,7 @@ with tab_uncat:
                 "id": None,  # hidden, but kept so we know which row is which
                 "account_id": None,
                 "Category": st.column_config.SelectboxColumn(options=category_options, width="medium"),
+                "Note": st.column_config.TextColumn(width="medium", help="What it was, in your own words (optional)"),
                 "Save as rule": st.column_config.CheckboxColumn(),
                 "Rule pattern": st.column_config.TextColumn(width="medium"),
                 "Other account": st.column_config.SelectboxColumn(
@@ -157,7 +184,9 @@ with tab_uncat:
         )
 
         chosen = edited[edited["Category"].notna()]
-        if st.button(f"Save {plural(len(chosen), 'categorized row')}", type="primary", disabled=chosen.empty,
+        note_changed = changed_notes(table, edited)
+        to_save = edited[edited["Category"].notna() | note_changed]
+        if st.button(f"Save {plural(len(to_save), 'row')}", type="primary", disabled=to_save.empty,
                      key="save_uncategorized"):
             problems = [
                 f"{row['Merchant']}: 'Save as rule' is ticked but the pattern is empty"
@@ -192,8 +221,10 @@ with tab_uncat:
                                                               pattern)
                     rules_made += rule_id is not None
                     also_categorized += others
+                for _, row in edited[note_changed].iterrows():
+                    set_note(conn, int(row["id"]), note_text(row["Note"]))
 
-            message = f"Saved {plural(len(chosen), 'row')}."
+            message = saved_message(to_save)
             if rules_made:
                 message += (f" Created {plural(rules_made, 'rule')}, which sorted "
                             f"{plural(also_categorized, 'other row')}.")
@@ -323,7 +354,9 @@ with tab_care:
             },
         )
         care_chosen = care_edited[care_edited["Category"].notna()]
-        if st.button(f"Save {plural(len(care_chosen), 'row')}", type="primary", disabled=care_chosen.empty,
+        care_note_changed = changed_notes(care_table, care_edited)
+        care_to_save = care_edited[care_edited["Category"].notna() | care_note_changed]
+        if st.button(f"Save {plural(len(care_to_save), 'row')}", type="primary", disabled=care_to_save.empty,
                      key="save_care"):
             with connect() as conn:
                 for _, row in care_chosen.iterrows():
@@ -332,5 +365,6 @@ with tab_care:
                         mark_transfer_manually(conn, txn_id)
                     else:
                         categorize_manually(conn, txn_id, label_to_id[row["Category"]])
-                    set_note(conn, txn_id, row["Note"])
-            finish(f"Saved {plural(len(care_chosen), 'row')}.")
+                for _, row in care_edited[care_note_changed].iterrows():
+                    set_note(conn, int(row["id"]), note_text(row["Note"]))
+            finish(saved_message(care_to_save))

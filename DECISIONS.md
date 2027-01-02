@@ -345,6 +345,10 @@ Proposed in a review of how close the design is to double-entry bookkeeping. Wri
 166. **The first version imported is kept:** description, type, category and edits don't change when a reworded copy turns up. The Import page says how many duplicates were reworded.
 167. **No migration, and duplicates already in the database are not removed.** The balance is read from `raw_row`, so older imports are recognised too. To clear existing duplicates: undo the later SoFi import and import its file again (this drops edits made to that import's rows).
 
+### Notes on the Review page (2027-01-02)
+168. **The editable column is Note, not the bank description,** which is raw data and stays read-only. Uncategorized now has it, as Needs care already did.
+169. **A note is saved even if the row gets no category;** the row stays in the queue with its note. This now applies to Needs care too, where such a note used to be lost on Save. Unmatched transfers isn't a table and has no note field.
+
 ### Not yet addressed
 30. **Categories and people** can only be edited with SQL or the seed file for now. SPEC's Settings page has no phase assigned. (Accounts can be edited on the Accounts page since phase 11a.)
 
