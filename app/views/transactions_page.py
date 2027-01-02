@@ -4,7 +4,8 @@ Shows spending by default; the Kind filter switches to income, transfers,
 balance adjustments, rows whose kind isn't known yet, or everything. Choosing one top-level
 category gives the old per-sheet layout: date, amount, running monthly
 total, merchant, account, budget-to-date, note, purchaser. Running totals and
-budget-to-date are computed for display only.
+budget-to-date are computed for display only. The search box narrows the rows
+shown without changing either of them.
 """
 
 from datetime import date
@@ -20,7 +21,7 @@ from app.ui import md
 from budget.parsers.base import describe
 from budget.transactions import (
     TRANSFER, UNCATEGORIZED, UNKNOWN_KIND, Filters, SplitLine, add_manual, cash_account_id, delete_manual,
-    get_splits, load_lines, months_with_data, set_splits, update_line, update_manual,
+    get_splits, load_lines, months_with_data, search_lines, set_splits, update_line, update_manual,
 )
 
 TRANSFER_LABEL = "↔ Transfer between our accounts"
@@ -91,30 +92,42 @@ account_id = c4.selectbox("Account", [None, *accounts],
                           format_func=lambda a: "All accounts" if a is None else accounts[a])
 purchaser_id = c5.selectbox("Purchaser", [None, *people],
                             format_func=lambda p: "Everyone" if p is None else people[p])
+search = st.text_input("Search", placeholder="e.g. amazon",
+                       help="Shows only rows with this text in the merchant, bank description or note. "
+                            "Works together with the filters above.").strip()
 
 filters = Filters(month=month, kind=kind, top_category_id=top_id, category_id=sub_id, account_id=account_id,
                   purchaser_id=purchaser_id)
 sheet_view = top_id not in (None, UNCATEGORIZED)
 
 with connect() as conn:
-    lines = load_lines(conn, filters)
+    filtered_lines = load_lines(conn, filters)
     budget = None
     if sheet_view and month is not None:
         budget = conn.execute("SELECT budget_for_month(%s, %s)", (top_id, month)).fetchone()[0]
+lines = search_lines(filtered_lines, search)   # the rows shown; running totals still count filtered_lines
 
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 total = sum(line.amount_cents for line in lines)
 m1, m2, m3 = st.columns(3)
-m1.metric("Total shown", format_cents(total))
-m2.metric("Lines", len(lines))
+if search:
+    m1.metric("Total matching search", format_cents(total))
+    m2.metric("Lines matching search", f"{len(lines)} of {len(filtered_lines)}")
+else:
+    m1.metric("Total shown", format_cents(total))
+    m2.metric("Lines", len(lines))
 if budget is not None:
     m3.metric("Monthly budget", format_cents(budget))
 elif sheet_view and month is not None:
     m3.metric("Monthly budget", "not set")
 
-if account_id is not None or purchaser_id is not None or sub_id is not None:
+if search:
+    everything = format_cents(sum(line.amount_cents for line in filtered_lines))
+    st.caption(md(f"Without the search, the total is {everything}. Running totals and budget to date ignore the "
+                  "search: they also count the rows it hides."))
+elif account_id is not None or purchaser_id is not None or sub_id is not None:
     st.caption("Running totals add up the rows shown, so with account / purchaser / subcategory "
                "filters they cover only those rows.")
 if kind == "transfer":
@@ -157,7 +170,7 @@ else:
 
     edited = st.data_editor(
         table,
-        key=f"txn_editor_{state.txn_round}_{kind}_{month}_{top_id}_{sub_id}_{account_id}_{purchaser_id}",
+        key=f"txn_editor_{state.txn_round}_{kind}_{month}_{top_id}_{sub_id}_{account_id}_{purchaser_id}_{search}",
         hide_index=True,
         width="stretch",
         disabled=[c for c in table.columns if c not in ("Category", "Note", "Purchaser")],

@@ -124,6 +124,21 @@ def add_running_totals(lines: list[Line]) -> None:
         line.running_total_cents = total
 
 
+def search_lines(lines: list[Line], text: str) -> list[Line]:
+    """The lines whose merchant, bank description or note contains the text.
+
+    Ignores upper/lower case and treats runs of spaces as one, as rules do.
+    Blank text matches everything. This runs after load_lines, so each line
+    keeps the running total that counts the lines the search leaves out.
+    """
+    def simplify(s: str | None) -> str:
+        return " ".join((s or "").split()).casefold()
+
+    wanted = simplify(text)
+    return [line for line in lines
+            if any(wanted in simplify(s) for s in (line.merchant, line.raw_description, line.note))]
+
+
 # ---------------------------------------------------------------------------
 # Editing
 # ---------------------------------------------------------------------------

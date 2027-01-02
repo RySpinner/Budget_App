@@ -4,7 +4,7 @@ import pytest
 from psycopg import errors
 
 from budget.transactions import (
-    UNCATEGORIZED, Filters, cash_account_id, SplitLine, add_manual, delete_manual, get_splits, load_lines,
+    UNCATEGORIZED, Filters, cash_account_id, SplitLine, add_manual, delete_manual, get_splits, load_lines, search_lines,
     months_with_data, set_splits, update_line,
 )
 
@@ -329,3 +329,24 @@ def test_update_manual_transfer_leg(conn, basics, add_card_txn):
                   account_id=conn.execute("SELECT id FROM accounts WHERE account_type = 'cash'").fetchone()[0])
     assert conn.execute("SELECT txn_date::text FROM transactions WHERE id = %s", (generated,)).fetchone()[0] \
         == "2026-11-08"
+
+
+def test_search_matches_merchant_description_and_note(conn, add_card_txn):
+    add_card_txn(100, merchant="Amazon", raw_description="FAKE 1")
+    add_card_txn(200, merchant="Shop", raw_description="AMAZON   MKTPL 42")
+    add_card_txn(300, merchant=None, raw_description="FAKE 3", note="returned to amazon")
+    add_card_txn(400, merchant="Grocer", raw_description="FAKE 4")
+    lines = load_lines(conn, Filters())
+    found = lambda text: [l.amount_cents for l in search_lines(lines, text)]  # noqa: E731
+    assert found("amazon") == [100, 200, 300]
+    assert found(" Amazon mktpl ") == [200]   # runs of spaces count as one
+    assert found("%") == []                   # plain text, not a pattern
+    assert found("  ") == [100, 200, 300, 400]
+
+
+def test_search_keeps_running_totals_and_combines_with_filters(conn, add_card_txn):
+    add_card_txn(100, "2026-01-10", merchant="Grocer")
+    add_card_txn(200, "2026-01-11", merchant="Amazon")
+    add_card_txn(400, "2026-02-01", merchant="Amazon")
+    [line] = search_lines(load_lines(conn, Filters(month=date(2026, 1, 1))), "amazon")
+    assert (line.amount_cents, line.running_total_cents) == (200, 300)   # still counts the hidden row

@@ -1,6 +1,7 @@
 """Smoke tests for the Transactions page. Editing table cells isn't possible
 in AppTest; that logic is covered in test_transactions.py."""
 
+from datetime import date
 from pathlib import Path
 
 import psycopg
@@ -41,6 +42,24 @@ def test_renders_and_totals(app):
     assert not app.exception
     total = next(m for m in app.metric if m.label == "Total shown")
     assert total.value == "$1,059.91"   # 42.17 + 4.50 + 4.50 + 1023.99 - 15.25
+
+
+def test_search_narrows_rows_and_shows_their_total(app):
+    # A real month: AppTest forgets "All months" (a None option) on the next run.
+    next(s for s in app.selectbox if s.label == "Month").select(date(2026, 10, 1)).run()
+    everything = app.dataframe[0].value
+    merchant = everything["Merchant"].iloc[0]
+    next(t for t in app.text_input if t.label == "Search").input(merchant.lower()).run()
+    assert not app.exception
+    shown = app.dataframe[0].value
+    assert set(shown["Merchant"]) == {merchant}
+    metrics = {m.label: m.value for m in app.metric}
+    assert metrics["Lines matching search"] == f"{len(shown)} of {len(everything)}"
+    assert any("\\$1,059.91" in c.value for c in app.caption)   # the total without the search
+
+    next(t for t in app.text_input if t.label == "Search").input("no such shop").run()
+    assert not app.exception
+    assert any("No transactions match" in m.value for m in app.markdown)
 
 
 def test_manual_entry_form(app, db):
